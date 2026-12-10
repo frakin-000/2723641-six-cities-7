@@ -1,3 +1,5 @@
+const RANDOM_MIDPOINT = 0.5;
+
 export function getRandomInteger(
   min: number,
   max: number
@@ -14,10 +16,10 @@ export function getRandomItems<T>(
   count: number
 ): T[] {
   return [...items]
-    .sort(() => Math.random() - 0.5)
+    .sort(() => Math.random() - RANDOM_MIDPOINT)
     .slice(0, count);
 }
 
 export function getRandomBoolean(): boolean {
-  return Math.random() >= 0.5;
+  return Math.random() >= RANDOM_MIDPOINT;
 }

@@ -1,3 +1,4 @@
+import { USER_LIMITS, USER_TYPES } from '../../../shared/constants/validation.constant.js';
 import {
   IsEmail,
   IsIn,
@@ -11,7 +12,7 @@ import type { UserType } from '../../../types/user.type.js';
 
 export class CreateUserDto {
   @IsString()
-  @Length(1, 15)
+  @Length(USER_LIMITS.name.minLength, USER_LIMITS.name.maxLength)
   public name!: string;
 
   @IsEmail()
@@ -23,9 +24,9 @@ export class CreateUserDto {
   public avatar?: string;
 
   @IsString()
-  @Length(6, 12)
+  @Length(USER_LIMITS.password.minLength, USER_LIMITS.password.maxLength)
   public password!: string;
 
-  @IsIn(['regular', 'pro'])
+  @IsIn(USER_TYPES)
   public type!: UserType;
 }

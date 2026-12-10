@@ -1,4 +1,5 @@
-import { Type } from 'class-transformer';
+import { AMENITIES, HOUSING_TYPES, OFFER_LIMITS } from '../../../shared/constants/validation.constant.js';
+import { Transform, Type } from 'class-transformer';
 
 import {
   ArrayMaxSize,
@@ -22,32 +23,21 @@ import {
 
 import type { Amenity } from '../../../types/amenity.type.js';
 import type { HousingType } from '../../../types/housing-type.type.js';
+import { parseDate } from '../../../utils/parse-date.js';
 
 import { CityDto } from './city.dto.js';
 import { LocationDto } from './location.dto.js';
 
-export const HOUSING_TYPES = ['apartment', 'house', 'room', 'hotel'] as const;
-
-export const AMENITIES = [
-  'Breakfast',
-  'Air conditioning',
-  'Laptop friendly workspace',
-  'Baby seat',
-  'Washer',
-  'Towels',
-  'Fridge',
-] as const;
-
 export class CreateOfferDto {
   @IsString()
-  @Length(10, 100)
+  @Length(OFFER_LIMITS.title.minLength, OFFER_LIMITS.title.maxLength)
   public title!: string;
 
   @IsString()
-  @Length(20, 1024)
+  @Length(OFFER_LIMITS.description.minLength, OFFER_LIMITS.description.maxLength)
   public description!: string;
 
-  @Type(() => Date)
+  @Transform(({ value }) => parseDate(value))
   @IsDate()
   public publicationDate!: Date;
 
@@ -61,8 +51,8 @@ export class CreateOfferDto {
   public previewImage!: string;
 
   @IsArray()
-  @ArrayMinSize(6)
-  @ArrayMaxSize(6)
+  @ArrayMinSize(OFFER_LIMITS.imageCount)
+  @ArrayMaxSize(OFFER_LIMITS.imageCount)
   @IsUrl({}, { each: true })
   public images!: string[];
 
@@ -73,18 +63,18 @@ export class CreateOfferDto {
   public housingType!: HousingType;
 
   @IsInt()
-  @Min(1)
-  @Max(8)
+  @Min(OFFER_LIMITS.roomCount.min)
+  @Max(OFFER_LIMITS.roomCount.max)
   public roomCount!: number;
 
   @IsInt()
-  @Min(1)
-  @Max(10)
+  @Min(OFFER_LIMITS.guestCount.min)
+  @Max(OFFER_LIMITS.guestCount.max)
   public guestCount!: number;
 
   @IsInt()
-  @Min(100)
-  @Max(100000)
+  @Min(OFFER_LIMITS.rentPrice.min)
+  @Max(OFFER_LIMITS.rentPrice.max)
   public rentPrice!: number;
 
   @IsArray()

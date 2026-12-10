@@ -72,9 +72,19 @@ export class Application {
 
     const port = this.config.get('port');
 
-    this.server.listen(port, () => {
-      this.logger.info(`Сервер запущен на порту ${port}`);
-    });
+    try {
+      await new Promise<void>((resolveServer, rejectServer) => {
+        const server = this.server.listen(port, () => {
+          this.logger.info(`Сервер запущен на порту ${port}`);
+          resolveServer();
+        });
+
+        server.once('error', rejectServer);
+      });
+    } catch (error: unknown) {
+      await this.databaseClient.disconnect();
+      throw error;
+    }
   }
 
   private registerMiddleware(): void {
@@ -107,8 +117,12 @@ export class Application {
   }
 
   private registerExceptionFilters(): void {
-    const handler: ErrorRequestHandler = (error: Error, req, res, next) => {
-      this.exceptionFilter.catch(error, req, res, next).catch(next);
+    const handler: ErrorRequestHandler = async (error: Error, req, res, next) => {
+      try {
+        await this.exceptionFilter.handle(error, req, res, next);
+      } catch (filterError: unknown) {
+        return next(filterError);
+      }
     };
 
     this.server.use(handler);

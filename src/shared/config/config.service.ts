@@ -4,6 +4,16 @@ import convictFormatWithValidator from 'convict-format-with-validator';
 import dotenv from 'dotenv';
 
 import type { AppConfig, Config } from './config.interface.js';
+import { AUTH_TOKEN_SETTINGS } from '../../modules/user/auth.constant.js';
+
+const REQUIRED_ENVIRONMENT_VARIABLES = [
+  'PORT',
+  'DB_HOST',
+  'DB_URI',
+  'SALT',
+  'UPLOAD_DIRECTORY',
+  'JWT_SECRET',
+] as const;
 
 @injectable()
 export class ConfigService implements Config {
@@ -12,7 +22,7 @@ export class ConfigService implements Config {
   constructor() {
     dotenv.config();
 
-    this.checkRequiredEnvironmentVariables();
+    ConfigService.checkRequiredEnvironmentVariables();
 
     convict.addFormats(convictFormatWithValidator);
 
@@ -61,9 +71,9 @@ export class ConfigService implements Config {
         format: (value: string) => {
           if (
             typeof value !== 'string' ||
-            Buffer.byteLength(value, 'utf8') < 32
+            Buffer.byteLength(value, 'utf8') < AUTH_TOKEN_SETTINGS.secretMinBytes
           ) {
-            throw new Error('JWT_SECRET должен содержать минимум 32 байта');
+            throw new Error(`JWT_SECRET должен содержать минимум ${AUTH_TOKEN_SETTINGS.secretMinBytes} байта`);
           }
         },
         default: '',
@@ -80,20 +90,13 @@ export class ConfigService implements Config {
     return this.config.get(key) as AppConfig[K];
   }
 
-  private checkRequiredEnvironmentVariables(): void {
-    const requiredVariables = [
-      'PORT',
-      'DB_HOST',
-      'DB_URI',
-      'SALT',
-      'UPLOAD_DIRECTORY',
-      'JWT_SECRET',
-    ];
+  private static checkRequiredEnvironmentVariables(): void {
+    const missingVariable = REQUIRED_ENVIRONMENT_VARIABLES.find(
+      (variable) => !process.env[variable],
+    );
 
-    for (const variable of requiredVariables) {
-      if (!process.env[variable]) {
-        throw new Error(`Переменная окружения ${variable} не задана`);
-      }
+    if (missingVariable) {
+      throw new Error(`Переменная окружения ${missingVariable} не задана`);
     }
   }
 }

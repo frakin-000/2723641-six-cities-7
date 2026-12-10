@@ -1,3 +1,4 @@
+import { RATING_SETTINGS } from '../../shared/constants/validation.constant.js';
 import { model, Schema } from 'mongoose';
 
 import type { City } from '../../types/city.type.js';
@@ -84,9 +85,9 @@ const offerSchema = new Schema<OfferEntity>(
 
     rating: {
       type: Number,
-      min: 1,
-      max: 5,
-      default: 1,
+      min: RATING_SETTINGS.min,
+      max: RATING_SETTINGS.max,
+      default: RATING_SETTINGS.defaultValue,
     },
 
     housingType: {

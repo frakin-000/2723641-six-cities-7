@@ -1,8 +1,12 @@
+import { COMMENT_LIMITS, RATING_SETTINGS } from '../../shared/constants/validation.constant.js';
+import { SortDirection } from '../../shared/database/sort-direction.enum.js';
 import { inject, injectable } from 'inversify';
 
 import { Types } from 'mongoose';
 import type { HydratedDocument, Model } from 'mongoose';
+import { StatusCodes } from 'http-status-codes';
 
+import { HttpError } from '../../errors/http-error.js';
 import { Component } from '../../types/component.enum.js';
 import type { OfferEntity } from '../offer/offer.entity.js';
 
@@ -34,8 +38,8 @@ export class DefaultCommentService implements CommentService {
   ): Promise<HydratedDocument<CommentEntity>[]> {
     return this.commentModel
       .find({ offerId })
-      .sort({ publicationDate: -1 })
-      .limit(50)
+      .sort({ publicationDate: SortDirection.Descending })
+      .limit(COMMENT_LIMITS.maxCount)
       .populate('author')
       .exec();
   }
@@ -52,6 +56,11 @@ export class DefaultCommentService implements CommentService {
     });
 
     await this.recalculateOffer(dto.offerId);
+
+    if (!await this.offerModel.exists({ _id: dto.offerId })) {
+      await this.commentModel.deleteOne({ _id: comment._id }).exec();
+      throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение не найдено');
+    }
 
     await comment.populate('author');
 
@@ -79,10 +88,18 @@ export class DefaultCommentService implements CommentService {
     ]);
 
     await this.offerModel
-      .findByIdAndUpdate(offerId, {
-        commentCount: result?.commentCount ?? 0,
-        rating: result ? Number(result.rating.toFixed(1)) : 1,
-      })
+      .updateOne(
+        {
+          _id: offerId,
+          commentCount: { $lte: result?.commentCount ?? 0 },
+        },
+        {
+          $set: {
+            commentCount: result?.commentCount ?? 0,
+            rating: result ? Number(result.rating.toFixed(RATING_SETTINGS.fractionDigits)) : RATING_SETTINGS.defaultValue,
+          },
+        },
+      )
       .exec();
   }
 }

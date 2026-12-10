@@ -712,6 +712,9 @@ components:
           type: string
           minLength: 20
           maxLength: 1024
+        publicationDate:
+          type: string
+          format: date-time
         city:
           $ref: '#/components/schemas/City'
         previewImage:

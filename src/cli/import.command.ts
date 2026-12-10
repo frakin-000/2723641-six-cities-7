@@ -18,6 +18,11 @@ import { CreateOfferDto } from '../modules/offer/dto/create-offer.dto.js';
 import { Component } from '../types/component.enum.js';
 import { parseOffer } from './offer.parser.js';
 
+type ImportData = {
+  userDto: CreateUserDto;
+  offerDto: CreateOfferDto;
+};
+
 @injectable()
 export class ImportCommand implements Command {
   public readonly name = '--import';
@@ -34,18 +39,48 @@ export class ImportCommand implements Command {
   ) {}
 
   public async execute(parameters: string[]): Promise<void> {
+    const filepath = ImportCommand.getFilepath(parameters);
+    await access(filepath);
+    await this.databaseClient.connect(this.config.get('dbUri'));
+
+    try {
+      const importedCount = await this.processFile(filepath);
+      console.log(chalk.green(`Успешно импортировано предложений: ${importedCount}`));
+    } finally {
+      await this.databaseClient.disconnect();
+    }
+  }
+
+  private static getFilepath(parameters: string[]): string {
     const [filepath] = parameters;
+
     if (!filepath || parameters.length !== 1) {
       throw new Error('Использование: --import <filepath>');
     }
-    const absolutePath = resolve(process.cwd(), filepath);
-    await access(absolutePath);
+
+    return resolve(process.cwd(), filepath);
+  }
+
+  private static async parseLine(line: string, lineNumber: number): Promise<ImportData> {
+    const { author, ...offerData } = parseOffer(line);
+    const userDto = plainToInstance(CreateUserDto, author);
+    const offerDto = plainToInstance(CreateOfferDto, offerData);
+    const options = { whitelist: true, forbidUnknownValues: true };
+    const userErrors = await validate(userDto, options);
+    const offerErrors = await validate(offerDto, options);
+
+    if (userErrors.length > 0 || offerErrors.length > 0) {
+      throw new Error(`Некорректные данные TSV в строке ${lineNumber}`);
+    }
+
+    return { userDto, offerDto };
+  }
+
+  private async processFile(filepath: string): Promise<number> {
+    const stream = createReadStream(filepath, { encoding: 'utf-8' });
+    const reader = createInterface({ input: stream, crlfDelay: Infinity });
     let importedCount = 0;
     let lineNumber = 0;
-
-    await this.databaseClient.connect(this.config.get('dbUri'));
-    const stream = createReadStream(absolutePath, {encoding: 'utf-8'});
-    const reader = createInterface({input: stream, crlfDelay: Infinity});
 
     try {
       for await (const line of reader) {
@@ -53,27 +88,23 @@ export class ImportCommand implements Command {
         if (!line.trim()) {
           continue;
         }
-        const {author, ...offerData} = parseOffer(line);
-        const userDto = plainToInstance(CreateUserDto, author);
-        const offerDto = plainToInstance(CreateOfferDto, offerData);
-        const options = {whitelist: true, forbidUnknownValues: true};
-        const userErrors = await validate(userDto, options);
-        const offerErrors = await validate(offerDto, options);
-        if (userErrors.length > 0 || offerErrors.length > 0) {
-          throw new Error(`Некорректные данные TSV в строке ${lineNumber}`);
-        }
-        let user = await this.userService.findByEmail(userDto.email);
-        if (!user) {
-          user = await this.userService.create(userDto);
-        }
-        await this.offerService.create({...offerDto, author: user._id.toString()});
+
+        const data = await ImportCommand.parseLine(line, lineNumber);
+        await this.saveData(data);
         importedCount++;
       }
-      console.log(chalk.green(`Успешно импортировано предложений: ${importedCount}`));
+
+      return importedCount;
     } finally {
       reader.close();
       stream.destroy();
-      await this.databaseClient.disconnect();
     }
+  }
+
+  private async saveData({ userDto, offerDto }: ImportData): Promise<void> {
+    const existingUser = await this.userService.findByEmail(userDto.email);
+    const user = existingUser ?? await this.userService.create(userDto);
+
+    await this.offerService.create({ ...offerDto, author: user._id.toString() });
   }
 }

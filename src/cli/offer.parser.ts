@@ -1,3 +1,4 @@
+import { TSV_SCHEMA } from './tsv.constant.js';
 import type {Amenity} from '../types/amenity.type.js';
 import type {CityName} from '../types/city.type.js';
 import type {HousingType} from '../types/housing-type.type.js';
@@ -5,17 +6,34 @@ import type {Offer} from '../types/offer.type.js';
 import type {UserType} from '../types/user.type.js';
 
 import {CITY_LOCATIONS} from './city.constant.js';
+import {parseDate} from '../utils/parse-date.js';
 
 export type OfferInput = Omit<Offer, 'commentCount'>;
 
-export function parseOffer(line: string): OfferInput {
-  const fields = line.split('\t');
-  if (fields.length !== 21 || fields.some((value, index) => index !== 16 && !value.trim())) {
-    throw new Error('Строка TSV должна содержать 21 столбец с обязательными значениями');
+function parseFields(line: string): string[] {
+  const fields = line.split(TSV_SCHEMA.columnSeparator);
+  const hasMissingValues = fields.some(
+    (value, index) => index !== TSV_SCHEMA.columnIndex.authorAvatar && !value.trim(),
+  );
+
+  if (fields.length !== TSV_SCHEMA.columnCount || hasMissingValues) {
+    throw new Error(`Строка TSV должна содержать ${TSV_SCHEMA.columnCount} столбец с обязательными значениями`);
   }
-  if (![fields[6], fields[7]].every((value) => value === 'true' || value === 'false')) {
+
+  const booleanValues = [
+    fields[TSV_SCHEMA.columnIndex.isPremium],
+    fields[TSV_SCHEMA.columnIndex.isFavorite],
+  ];
+
+  if (!booleanValues.every((value) => value === TSV_SCHEMA.trueValue || value === TSV_SCHEMA.falseValue)) {
     throw new Error('Логические значения TSV должны быть true или false');
   }
+
+  return fields;
+}
+
+export function parseOffer(line: string): OfferInput {
+  const fields = parseFields(line);
   const [
     title,
     description,
@@ -45,7 +63,7 @@ export function parseOffer(line: string): OfferInput {
   return {
     title,
     description,
-    publicationDate: new Date(publicationDate),
+    publicationDate: parseDate(publicationDate),
 
     city: {
       name: cityName,
@@ -54,10 +72,10 @@ export function parseOffer(line: string): OfferInput {
 
     previewImage,
 
-    images: images.split(';'),
+    images: images.split(TSV_SCHEMA.listSeparator),
 
-    isPremium: isPremium === 'true',
-    isFavorite: isFavorite === 'true',
+    isPremium: isPremium === TSV_SCHEMA.trueValue,
+    isFavorite: isFavorite === TSV_SCHEMA.trueValue,
 
     rating: Number(rating),
 
@@ -68,7 +86,7 @@ export function parseOffer(line: string): OfferInput {
 
     rentPrice: Number(rentPrice),
 
-    amenities: amenities.split(';') as Amenity[],
+    amenities: amenities.split(TSV_SCHEMA.listSeparator) as Amenity[],
 
     author: {
       name: authorName,

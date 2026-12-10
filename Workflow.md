@@ -13,7 +13,7 @@ PORT=4000 — порт HTTP-сервера.
 
 DB_HOST=127.0.0.1 — адрес БД в схеме конфигурации; фактическое подключение использует DB_URI.
 
-DB_URI=mongodb://admin:test@127.0.0.1:27017/six-cities?authSource=admin — строка подключения MongoDB.
+DB_URI=mongodb://example-user:example-password@127.0.0.1:27017/six-cities?authSource=admin — строка подключения MongoDB.
 
 SALT=replace-this-value — дополнительное значение для хеширования паролей; замените пример.
 
@@ -21,6 +21,17 @@ UPLOAD_DIRECTORY=upload — каталог пользовательских фа
 Файлы доступны через /static; каталог upload исключён из Git.
 
 JWT_SECRET=example-only-replace-with-random-secret — секрет подписи JWT, минимум 32 байта; замените пример.
+
+MONGO_INITDB_ROOT_USERNAME=example-user — имя администратора MongoDB для Docker Compose; замените пример.
+
+MONGO_INITDB_ROOT_PASSWORD=example-password — пароль администратора MongoDB для Docker Compose; замените пример.
+
+MONGO_EXPRESS_DB_URI=mongodb://example-user:example-password@db:27017/?authSource=admin — подключение Mongo Express к MongoDB внутри Docker.
+
+Реквизиты MongoDB в DB_URI и MONGO_EXPRESS_DB_URI должны совпадать с переменными MONGO_INITDB_ROOT_USERNAME и MONGO_INITDB_ROOT_PASSWORD.
+Специальные символы имени и пароля в URI кодируются через encodeURIComponent.
+Переменные MONGO_INITDB_ROOT_USERNAME и MONGO_INITDB_ROOT_PASSWORD применяются только при создании пустой базы.
+При существующем Docker-томе укажите действующие реквизиты базы.
 
 Генерация случайного значения для секрета:
 
@@ -66,7 +77,7 @@ ID автора предложения и комментария сервер о
 Закрытые ресурсы:
 
 - POST /offers — создание предложения;
-- PUT /offers/:offerId — изменение своего предложения;
+- PUT /offers/:offerId — изменение своего предложения, включая дату публикации;
 - DELETE /offers/:offerId — удаление своего предложения вместе с комментариями;
 - POST /offers/:offerId/comments — добавление комментария;
 - GET /offers/favorites — все избранные предложения текущего пользователя;
@@ -97,7 +108,7 @@ CORS зарегистрирован глобально. Проверки авт�
 - npm run compile — компиляция TypeScript.
 - npm run clean — удаление dist.
 - npm run lint — ESLint для src.
-- npm run ts -- <path> — запуск TypeScript-модуля.
+- npm run ts -- src/<module>.ts [arguments] — компиляция проекта и запуск соответствующего модуля из dist с передачей аргументов.
 - npm run mock:server — JSON Server на http://localhost:3123/data.
 
 ## CLI

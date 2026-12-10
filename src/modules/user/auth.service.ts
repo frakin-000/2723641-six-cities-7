@@ -16,8 +16,7 @@ import type { Model } from 'mongoose';
 
 import type { RevokedTokenEntity } from './revoked-token.model.js';
 
-const ISSUER = 'six-cities';
-const AUDIENCE = 'six-cities-api';
+import { AUTH_TOKEN_SETTINGS } from './auth.constant.js';
 
 export type VerifiedToken = {
   userId: string;
@@ -61,23 +60,23 @@ export class AuthService {
     }
 
     return new SignJWT({})
-      .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+      .setProtectedHeader({ alg: AUTH_TOKEN_SETTINGS.algorithm, typ: AUTH_TOKEN_SETTINGS.type })
       .setSubject(user._id.toString())
       .setJti(randomUUID())
-      .setIssuer(ISSUER)
-      .setAudience(AUDIENCE)
+      .setIssuer(AUTH_TOKEN_SETTINGS.issuer)
+      .setAudience(AUTH_TOKEN_SETTINGS.audience)
       .setIssuedAt()
-      .setExpirationTime('1h')
+      .setExpirationTime(AUTH_TOKEN_SETTINGS.lifetime)
       .sign(this.secret);
   }
 
   public async verifyToken(token: string): Promise<VerifiedToken> {
     try {
       const { payload } = await jwtVerify(token, this.secret, {
-        algorithms: ['HS256'],
-        issuer: ISSUER,
-        audience: AUDIENCE,
-        requiredClaims: ['sub', 'jti', 'iat', 'exp'],
+        algorithms: [AUTH_TOKEN_SETTINGS.algorithm],
+        issuer: AUTH_TOKEN_SETTINGS.issuer,
+        audience: AUTH_TOKEN_SETTINGS.audience,
+        requiredClaims: [...AUTH_TOKEN_SETTINGS.requiredClaims],
       });
 
       if (
@@ -119,7 +118,7 @@ export class AuthService {
         { tokenId },
         {
           $setOnInsert: {
-            expiresAt: new Date(expiresAt * 1000),
+            expiresAt: new Date(expiresAt * AUTH_TOKEN_SETTINGS.millisecondsPerSecond),
           },
         },
         { upsert: true },

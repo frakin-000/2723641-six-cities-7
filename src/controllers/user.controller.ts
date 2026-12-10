@@ -82,7 +82,7 @@ export class UserController extends Controller {
     this.addRoute({
       path: '/status',
       method: HttpMethod.Get,
-      handler: this.status,
+      handler: UserController.getStatus,
       middlewares: [
         new PrivateRouteMiddleware(),
         new ResolveUserMiddleware(this.userService, this.authService),
@@ -122,17 +122,15 @@ export class UserController extends Controller {
 
     const user = await this.userService.create(dto);
 
-    const response = plainToInstance(UserRdo, user.toObject(), {
-      excludeExtraneousValues: true,
-    });
+    const response = UserController.convertToRdo(user);
 
-    this.created(res, response);
+    Controller.sendCreated(res, response);
   }
 
   private async login(req: Request, res: Response): Promise<void> {
     const token = await this.authService.authenticate(req.body as LoginUserDto);
 
-    this.ok(res, { token });
+    Controller.sendOk(res, { token });
   }
 
   private async logout(_req: Request, res: Response): Promise<void> {
@@ -145,17 +143,15 @@ export class UserController extends Controller {
 
     await this.authService.logout(tokenId, expiresAt);
 
-    this.noContent(res);
+    Controller.sendNoContent(res);
   }
 
-  private async status(_req: Request, res: Response): Promise<void> {
+  private static async getStatus(_req: Request, res: Response): Promise<void> {
     const user = res.locals.user as HydratedDocument<UserEntity>;
 
-    this.ok(
+    Controller.sendOk(
       res,
-      plainToInstance(UserRdo, user.toObject(), {
-        excludeExtraneousValues: true,
-      }),
+      UserController.convertToRdo(user),
     );
   }
 
@@ -172,7 +168,7 @@ export class UserController extends Controller {
     const avatar = `/static/${file.filename}`;
 
     const user = await this.userService.updateAvatar(
-      this.getUserId(res),
+      Controller.getUserId(res),
       avatar,
     );
 
@@ -182,10 +178,14 @@ export class UserController extends Controller {
 
     res.locals.uploadCommitted = true;
 
-    const response = plainToInstance(UserRdo, user.toObject(), {
+    const response = UserController.convertToRdo(user);
+
+    Controller.sendOk(res, response);
+  }
+
+  private static convertToRdo(user: HydratedDocument<UserEntity>): UserRdo {
+    return plainToInstance(UserRdo, user.toObject(), {
       excludeExtraneousValues: true,
     });
-
-    this.ok(res, response);
   }
 }

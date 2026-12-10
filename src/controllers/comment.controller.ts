@@ -50,7 +50,7 @@ export class CommentController extends Controller {
     this.addRoute({
       path: '/:offerId/comments',
       method: HttpMethod.Get,
-      handler: this.index,
+      handler: this.getList,
       middlewares: [
         new ValidateObjectIdMiddleware('offerId'),
         new CheckDocumentExistsMiddleware(this.offerService, (req) => req.params.offerId, 'Предложение не найдено'),
@@ -77,18 +77,18 @@ export class CommentController extends Controller {
     });
   }
 
-  private async index(req: Request, res: Response): Promise<void> {
+  private async getList(req: Request, res: Response): Promise<void> {
     const comments = await this.commentService.findByOfferId(
       req.params.offerId,
     );
 
-    const response = plainToInstance(
+    const commentRdos = plainToInstance(
       CommentRdo,
       comments.map((comment) => comment.toObject()),
       { excludeExtraneousValues: true },
     );
 
-    this.ok(res, response);
+    Controller.sendOk(res, commentRdos);
   }
 
   private async create(req: Request, res: Response): Promise<void> {
@@ -98,13 +98,13 @@ export class CommentController extends Controller {
     const comment = await this.commentService.create({
       ...dto,
       offerId,
-      author: this.getUserId(res),
+      author: Controller.getUserId(res),
     });
 
     const response = plainToInstance(CommentRdo, comment.toObject(), {
       excludeExtraneousValues: true,
     });
 
-    this.created(res, response);
+    Controller.sendCreated(res, response);
   }
 }

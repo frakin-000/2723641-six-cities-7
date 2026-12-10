@@ -1,3 +1,4 @@
+import {TSV_SCHEMA} from './tsv.constant.js';
 import type {OfferInput} from '../types/offer.type.js';
 
 function sanitize(value: string): string {
@@ -6,7 +7,7 @@ function sanitize(value: string): string {
     .replace(/\r?\n/g, ' ');
 }
 
-export function offerToTsv(
+export function convertOfferToTsv(
   offer: OfferInput
 ): string {
   return [
@@ -19,10 +20,10 @@ export function offerToTsv(
 
     offer.previewImage,
 
-    offer.images.join(';'),
+    offer.images.join(TSV_SCHEMA.listSeparator),
 
-    String(offer.isPremium),
-    String(offer.isFavorite),
+    offer.isPremium ? TSV_SCHEMA.trueValue : TSV_SCHEMA.falseValue,
+    offer.isFavorite ? TSV_SCHEMA.trueValue : TSV_SCHEMA.falseValue,
 
     String(offer.rating),
 
@@ -33,7 +34,7 @@ export function offerToTsv(
 
     String(offer.rentPrice),
 
-    offer.amenities.join(';'),
+    offer.amenities.join(TSV_SCHEMA.listSeparator),
 
     offer.author.name,
     offer.author.email,
@@ -43,5 +44,5 @@ export function offerToTsv(
 
     String(offer.location.latitude),
     String(offer.location.longitude)
-  ].join('\t');
+  ].join(TSV_SCHEMA.columnSeparator);
 }
