@@ -11,8 +11,19 @@ import { Component } from '../../types/component.enum.js';
 import { HttpError } from '../../errors/http-error.js';
 import { verifyPassword } from '../../utils/password.js';
 
+import { randomUUID } from 'node:crypto';
+import type { Model } from 'mongoose';
+
+import type { RevokedTokenEntity } from './revoked-token.model.js';
+
 const ISSUER = 'six-cities';
 const AUDIENCE = 'six-cities-api';
+
+export type VerifiedToken = {
+  userId: string;
+  tokenId: string;
+  expiresAt: number;
+};
 
 @injectable()
 export class AuthService {
@@ -24,6 +35,9 @@ export class AuthService {
 
     @inject(Component.Config)
     private readonly config: Config,
+
+    @inject(Component.RevokedTokenModel)
+    private readonly revokedTokenModel: Model<RevokedTokenEntity>,
   ) {
     this.secret = Buffer.from(this.config.get('jwtSecret'), 'utf8');
   }
@@ -49,6 +63,7 @@ export class AuthService {
     return new SignJWT({})
       .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
       .setSubject(user._id.toString())
+      .setJti(randomUUID())
       .setIssuer(ISSUER)
       .setAudience(AUDIENCE)
       .setIssuedAt()
@@ -56,23 +71,30 @@ export class AuthService {
       .sign(this.secret);
   }
 
-  public async verifyToken(token: string): Promise<string> {
+  public async verifyToken(token: string): Promise<VerifiedToken> {
     try {
       const { payload } = await jwtVerify(token, this.secret, {
         algorithms: ['HS256'],
         issuer: ISSUER,
         audience: AUDIENCE,
-        requiredClaims: ['sub', 'iat', 'exp'],
+        requiredClaims: ['sub', 'jti', 'iat', 'exp'],
       });
 
       if (
         typeof payload.sub !== 'string' ||
-        !isObjectIdOrHexString(payload.sub)
+        !isObjectIdOrHexString(payload.sub) ||
+        typeof payload.jti !== 'string' ||
+        payload.jti.length === 0 ||
+        typeof payload.exp !== 'number'
       ) {
         throw new HttpError(StatusCodes.UNAUTHORIZED, 'Некорректный токен');
       }
 
-      return payload.sub;
+      return {
+        userId: payload.sub,
+        tokenId: payload.jti,
+        expiresAt: payload.exp,
+      };
     } catch (error: unknown) {
       if (error instanceof errors.JOSEError) {
         throw new HttpError(
@@ -83,5 +105,25 @@ export class AuthService {
 
       throw error;
     }
+  }
+
+  public async isRevoked(tokenId: string): Promise<boolean> {
+    const token = await this.revokedTokenModel.exists({ tokenId }).exec();
+
+    return token !== null;
+  }
+
+  public async logout(tokenId: string, expiresAt: number): Promise<void> {
+    await this.revokedTokenModel
+      .updateOne(
+        { tokenId },
+        {
+          $setOnInsert: {
+            expiresAt: new Date(expiresAt * 1000),
+          },
+        },
+        { upsert: true },
+      )
+      .exec();
   }
 }

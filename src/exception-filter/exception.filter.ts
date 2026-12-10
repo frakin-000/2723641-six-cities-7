@@ -14,6 +14,7 @@ import type { ExceptionFilter } from './exception-filter.interface.js';
 
 import { rm } from 'node:fs/promises';
 import { MulterError } from 'multer';
+import mongoose from 'mongoose';
 
 @injectable()
 export class AppExceptionFilter implements ExceptionFilter {
@@ -39,6 +40,23 @@ export class AppExceptionFilter implements ExceptionFilter {
 
         this.logger.error(`Не удалось удалить файл: ${message}`);
       }
+    }
+
+    if ('type' in error && error.type === 'entity.parse.failed') {
+      res.status(StatusCodes.BAD_REQUEST).json({error: 'Некорректный JSON'});
+      return;
+    }
+    if ('type' in error && error.type === 'entity.too.large') {
+      res.status(StatusCodes.REQUEST_TOO_LONG).json({error: 'Слишком большой размер запроса'});
+      return;
+    }
+    if (error instanceof mongoose.mongo.MongoServerError && error.code === 11000) {
+      res.status(StatusCodes.CONFLICT).json({error: 'Запись с таким уникальным значением уже существует'});
+      return;
+    }
+    if (error instanceof mongoose.Error.ValidationError || error instanceof mongoose.Error.CastError) {
+      res.status(StatusCodes.BAD_REQUEST).json({error: 'Некорректные данные запроса'});
+      return;
     }
 
     if (error instanceof MulterError) {

@@ -9,7 +9,8 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
-  IsOptional,
+  ValidateIf,
+  IsObject,
   IsString,
   IsUrl,
   Length,
@@ -27,66 +28,68 @@ import { LocationDto } from './location.dto.js';
 import { AMENITIES, HOUSING_TYPES } from './create-offer.dto.js';
 
 export class UpdateOfferDto {
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsString()
   @Length(10, 100)
   public title?: string;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsString()
   @Length(20, 1024)
   public description?: string;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
   @ValidateNested()
   @Type(() => CityDto)
   public city?: CityDto;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsUrl()
   public previewImage?: string;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
   @ArrayMinSize(6)
   @ArrayMaxSize(6)
   @IsUrl({}, { each: true })
   public images?: string[];
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsBoolean()
   public isPremium?: boolean;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsIn(HOUSING_TYPES)
   public housingType?: HousingType;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsInt()
   @Min(1)
   @Max(8)
   public roomCount?: number;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsInt()
   @Min(1)
   @Max(10)
   public guestCount?: number;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsInt()
   @Min(100)
   @Max(100000)
   public rentPrice?: number;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
   @ArrayNotEmpty()
   @ArrayUnique()
   @IsIn(AMENITIES, { each: true })
   public amenities?: Amenity[];
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
   @ValidateNested()
   @Type(() => LocationDto)
   public location?: LocationDto;

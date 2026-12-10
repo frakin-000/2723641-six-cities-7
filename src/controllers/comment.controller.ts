@@ -22,6 +22,8 @@ import { HttpMethod } from './http-method.enum.js';
 
 import { CheckDocumentExistsMiddleware } from '../middleware/check-document-exists.middleware.js';
 
+import type { AuthService } from '../modules/user/auth.service.js';
+
 import {
   PrivateRouteMiddleware,
   ResolveUserMiddleware,
@@ -40,6 +42,8 @@ export class CommentController extends Controller {
 
     @inject(Component.UserService)
     private readonly userService: UserService,
+    @inject(Component.AuthService)
+    private readonly authService: AuthService,
   ) {
     super(logger);
 
@@ -49,11 +53,8 @@ export class CommentController extends Controller {
       handler: this.index,
       middlewares: [
         new ValidateObjectIdMiddleware('offerId'),
-        new CheckDocumentExistsMiddleware(
-          this.offerService,
-          (req) => req.params.offerId,
-          'Предложение не найдено',
-        ),
+        new CheckDocumentExistsMiddleware(this.offerService, (req) => req.params.offerId, 'Предложение не найдено'),
+        new ResolveUserMiddleware(this.userService, this.authService, false),
       ],
     });
 
@@ -71,7 +72,7 @@ export class CommentController extends Controller {
           'Предложение не найдено',
           'offer',
         ),
-        new ResolveUserMiddleware(this.userService),
+        new ResolveUserMiddleware(this.userService, this.authService),
       ],
     });
   }

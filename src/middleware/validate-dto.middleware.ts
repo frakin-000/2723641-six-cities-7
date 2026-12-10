@@ -18,7 +18,18 @@ export class ValidateDtoMiddleware implements Middleware {
     _res: Response,
     next: NextFunction,
   ): Promise<void> {
-    const dto = plainToInstance(this.dtoClass, req.body);
+    if (typeof req.body !== 'object' || req.body === null || Array.isArray(req.body)) {
+      throw new HttpError(StatusCodes.BAD_REQUEST, 'Тело запроса должно быть JSON-объектом');
+    }
+    let dto: object;
+    try {
+      dto = plainToInstance(this.dtoClass, req.body);
+    } catch {
+      throw new HttpError(
+        StatusCodes.BAD_REQUEST,
+        'Некорректные данные запроса',
+      );
+    }
 
     const errors = await validate(dto, {
       whitelist: true,

@@ -1,4 +1,7 @@
 import express from 'express';
+import { fileURLToPath } from 'node:url';
+import { HttpError } from '../errors/http-error.js';
+import { StatusCodes } from 'http-status-codes';
 
 import { inject, injectable } from 'inversify';
 
@@ -23,6 +26,8 @@ import type { ErrorRequestHandler, Express } from 'express';
 import asyncHandler from 'express-async-handler';
 import { AuthService } from '../modules/user/auth.service.js';
 import { TokenMiddleware } from '../middleware/token.middleware.js';
+
+import cors from 'cors';
 
 @injectable()
 export class Application {
@@ -59,13 +64,7 @@ export class Application {
   public async init(): Promise<void> {
     this.logger.info('Приложение инициализировано');
 
-    const databaseUri = process.env.DB_URI;
-
-    if (!databaseUri) {
-      throw new Error('Не указана переменная DB_URI');
-    }
-
-    await this.databaseClient.connect(databaseUri);
+    await this.databaseClient.connect(this.config.get('dbUri'));
 
     this.registerMiddleware();
     this.registerRoutes();
@@ -79,6 +78,10 @@ export class Application {
   }
 
   private registerMiddleware(): void {
+    this.server.use(cors());
+    this.server.use('/assets', express.static(
+      fileURLToPath(new URL('../../markup/img/', import.meta.url)),
+    ));
     this.server.use(express.json());
 
     const uploadDirectory = resolve(this.config.get('uploadDirectory'));
@@ -98,6 +101,9 @@ export class Application {
     this.server.use('/offers', this.offerController.router);
 
     this.server.use('/offers', this.commentController.router);
+    this.server.use((_req, _res, next) => {
+      next(new HttpError(StatusCodes.NOT_FOUND, 'Ресурс не найден'));
+    });
   }
 
   private registerExceptionFilters(): void {

@@ -81,7 +81,7 @@ export class DefaultCommentService implements CommentService {
     await this.offerModel
       .findByIdAndUpdate(offerId, {
         commentCount: result?.commentCount ?? 0,
-        rating: result ? Number(result.rating.toFixed(1)) : 0,
+        rating: result ? Number(result.rating.toFixed(1)) : 1,
       })
       .exec();
   }

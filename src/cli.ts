@@ -11,10 +11,12 @@ import {VersionCommand} from './cli/version.command.js';
 import {GenerateCommand} from './cli/generate.command.js';
 import {Component} from './types/component.enum.js';
 
-const importCommand =
-  container.get<ImportCommand>(
-    Component.ImportCommand
-  );
+const importCommand = {
+  name: '--import',
+  execute: (parameters: string[]) => container
+    .get<ImportCommand>(Component.ImportCommand)
+    .execute(parameters),
+};
 
 const cliApplication = new CliApplication([
   new HelpCommand(),

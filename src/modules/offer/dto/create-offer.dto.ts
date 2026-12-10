@@ -8,6 +8,8 @@ import {
   IsArray,
   IsBoolean,
   IsDate,
+  IsDefined,
+  IsObject,
   IsIn,
   IsInt,
   IsString,
@@ -49,6 +51,8 @@ export class CreateOfferDto {
   @IsDate()
   public publicationDate!: Date;
 
+  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => CityDto)
   public city!: CityDto;
@@ -89,6 +93,8 @@ export class CreateOfferDto {
   @IsIn(AMENITIES, { each: true })
   public amenities!: Amenity[];
 
+  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => LocationDto)
   public location!: LocationDto;

@@ -9,6 +9,13 @@ import {CITY_LOCATIONS} from './city.constant.js';
 export type OfferInput = Omit<Offer, 'commentCount'>;
 
 export function parseOffer(line: string): OfferInput {
+  const fields = line.split('\t');
+  if (fields.length !== 21 || fields.some((value, index) => index !== 16 && !value.trim())) {
+    throw new Error('Строка TSV должна содержать 21 столбец с обязательными значениями');
+  }
+  if (![fields[6], fields[7]].every((value) => value === 'true' || value === 'false')) {
+    throw new Error('Логические значения TSV должны быть true или false');
+  }
   const [
     title,
     description,
@@ -31,7 +38,7 @@ export function parseOffer(line: string): OfferInput {
     authorType,
     latitude,
     longitude
-  ] = line.split('\t');
+  ] = fields;
 
   const cityName = city as CityName;
 

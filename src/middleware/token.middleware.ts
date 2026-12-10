@@ -29,7 +29,11 @@ export class TokenMiddleware implements Middleware {
       );
     }
 
-    res.locals.userId = await this.authService.verifyToken(match[1]);
+    const token = await this.authService.verifyToken(match[1]);
+
+    res.locals.userId = token.userId;
+    res.locals.tokenId = token.tokenId;
+    res.locals.tokenExpiresAt = token.expiresAt;
 
     next();
   }

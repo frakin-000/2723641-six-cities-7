@@ -12,7 +12,8 @@ export class UserRdo {
   public email!: string;
 
   @Expose()
-  public avatar?: string;
+  @Transform(({value}) => value || '/assets/avatar-max.jpg')
+  public avatar!: string;
 
   @Expose()
   public type!: string;

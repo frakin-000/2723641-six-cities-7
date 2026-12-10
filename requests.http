@@ -1,0 +1,113 @@
+@host = http://localhost:4000
+
+### Регистрация: при повторном прогоне используйте новый email
+# @name register
+POST {{host}}/users
+Content-Type: application/json
+
+{"name":"Andrey","email":"api-check@example.com","password":"123456","type":"regular"}
+
+### Вход
+# @name login
+POST {{host}}/users/login
+Content-Type: application/json
+
+{"email":"api-check@example.com","password":"123456"}
+
+### Проверка авторизации: 200
+GET {{host}}/users/status
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Без токена: 401
+GET {{host}}/users/status
+
+### Создание без author, rating и isFavorite: 201
+# @name createOffer
+POST {{host}}/offers
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "title": "Comfortable apartment in Paris",
+  "description": "Comfortable apartment for a pleasant holiday in Paris.",
+  "publicationDate": "2026-12-10T12:00:00.000Z",
+  "city": {
+    "name": "Paris",
+    "location": {
+      "latitude": 48.85661,
+      "longitude": 2.351499
+    }
+  },
+  "previewImage": "https://example.com/preview.jpg",
+  "images": [
+    "https://example.com/1.jpg",
+    "https://example.com/2.jpg",
+    "https://example.com/3.jpg",
+    "https://example.com/4.jpg",
+    "https://example.com/5.jpg",
+    "https://example.com/6.jpg"
+  ],
+  "isPremium": true,
+  "housingType": "apartment",
+  "roomCount": 2,
+  "guestCount": 3,
+  "rentPrice": 150,
+  "amenities": [
+    "Breakfast",
+    "Fridge"
+  ],
+  "location": {
+    "latitude": 48.85661,
+    "longitude": 2.351499
+  }
+}
+
+### Краткий список
+GET {{host}}/offers?limit=100
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Подробная карточка с автором
+GET {{host}}/offers/{{createOffer.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Добавить в своё избранное: isFavorite true
+POST {{host}}/offers/{{createOffer.response.body.$.id}}/favorite/1
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Анонимная карточка: isFavorite false
+GET {{host}}/offers/{{createOffer.response.body.$.id}}
+
+### Избранное
+GET {{host}}/offers/favorites
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Комментарий без author: 201
+POST {{host}}/offers/{{createOffer.response.body.$.id}}/comments
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{"text":"Excellent apartment, highly recommended!","rating":5}
+
+### Аватар текущего пользователя
+POST {{host}}/users/avatar
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: multipart/form-data; boundary=AvatarBoundary
+
+--AvatarBoundary
+Content-Disposition: form-data; name="avatar"; filename="avatar-max.jpg"
+Content-Type: image/jpeg
+
+< ./markup/img/avatar-max.jpg
+--AvatarBoundary--
+
+### Выход: 204
+DELETE {{host}}/users/logout
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Отозванный токен: 401
+GET {{host}}/users/status
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Отозванный токен на публичном ресурсе: 401
+GET {{host}}/offers
+Authorization: Bearer {{login.response.body.$.token}}

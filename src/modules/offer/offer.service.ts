@@ -53,7 +53,7 @@ export class DefaultOfferService implements OfferService {
       ...dto,
       author: new Types.ObjectId(dto.author),
       favoritedBy: [],
-      rating: 0,
+      rating: 1,
       commentCount: 0,
     });
   }
@@ -65,6 +65,7 @@ export class DefaultOfferService implements OfferService {
     return this.offerModel
       .findByIdAndUpdate(id, dto, {
         new: true,
+        runValidators: true,
       })
       .exec();
   }

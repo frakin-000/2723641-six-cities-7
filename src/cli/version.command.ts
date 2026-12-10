@@ -1,6 +1,5 @@
 import {readFile} from 'node:fs/promises';
 
-import chalk from 'chalk';
 
 import type {Command} from './command.interface.js';
 
@@ -21,8 +20,6 @@ export class VersionCommand implements Command {
 
     const packageJson = JSON.parse(content) as PackageJSON;
 
-    console.log(
-      chalk.green(`Версия приложения: ${packageJson.version}`)
-    );
+    console.log(packageJson.version);
   }
 }

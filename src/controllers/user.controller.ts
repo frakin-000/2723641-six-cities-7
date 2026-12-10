@@ -70,12 +70,22 @@ export class UserController extends Controller {
     });
 
     this.addRoute({
+      path: '/logout',
+      method: HttpMethod.Delete,
+      handler: this.logout,
+      middlewares: [
+        new PrivateRouteMiddleware(),
+        new ResolveUserMiddleware(this.userService, this.authService),
+      ],
+    });
+
+    this.addRoute({
       path: '/status',
       method: HttpMethod.Get,
       handler: this.status,
       middlewares: [
         new PrivateRouteMiddleware(),
-        new ResolveUserMiddleware(this.userService),
+        new ResolveUserMiddleware(this.userService, this.authService),
       ],
     });
 
@@ -86,7 +96,7 @@ export class UserController extends Controller {
       middlewares: [
         new PrivateRouteMiddleware(),
         new UploadFileMiddleware(this.config.get('uploadDirectory'), 'avatar'),
-        new ResolveUserMiddleware(this.userService),
+        new ResolveUserMiddleware(this.userService, this.authService),
       ],
     });
   }
@@ -123,6 +133,19 @@ export class UserController extends Controller {
     const token = await this.authService.authenticate(req.body as LoginUserDto);
 
     this.ok(res, { token });
+  }
+
+  private async logout(_req: Request, res: Response): Promise<void> {
+    const tokenId: unknown = res.locals.tokenId;
+    const expiresAt: unknown = res.locals.tokenExpiresAt;
+
+    if (typeof tokenId !== 'string' || typeof expiresAt !== 'number') {
+      throw new HttpError(StatusCodes.UNAUTHORIZED, 'Необходима авторизация');
+    }
+
+    await this.authService.logout(tokenId, expiresAt);
+
+    this.noContent(res);
   }
 
   private async status(_req: Request, res: Response): Promise<void> {

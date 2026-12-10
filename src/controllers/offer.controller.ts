@@ -41,6 +41,10 @@ import {
   ResolveUserMiddleware,
 } from '../middleware/private-route.middleware.js';
 
+import type { AuthService } from '../modules/user/auth.service.js';
+
+import { OfferSummaryRdo } from '../rdo/offer-summary.rdo.js';
+
 @injectable()
 export class OfferController extends Controller {
   constructor(
@@ -51,6 +55,8 @@ export class OfferController extends Controller {
     private readonly offerService: OfferService,
     @inject(Component.UserService)
     private readonly userService: UserService,
+    @inject(Component.AuthService)
+    private readonly authService: AuthService,
   ) {
     super(logger);
 
@@ -65,6 +71,9 @@ export class OfferController extends Controller {
       path: '/',
       method: HttpMethod.Get,
       handler: this.index,
+      middlewares: [
+        new ResolveUserMiddleware(this.userService, this.authService, false),
+      ],
     });
 
     this.addRoute({
@@ -74,7 +83,7 @@ export class OfferController extends Controller {
       middlewares: [
         new PrivateRouteMiddleware(),
         new ValidateDtoMiddleware(CreateOfferDto),
-        new ResolveUserMiddleware(this.userService),
+        new ResolveUserMiddleware(this.userService, this.authService),
       ],
     });
 
@@ -84,7 +93,7 @@ export class OfferController extends Controller {
       handler: this.favorites,
       middlewares: [
         new PrivateRouteMiddleware(),
-        new ResolveUserMiddleware(this.userService),
+        new ResolveUserMiddleware(this.userService, this.authService),
       ],
     });
 
@@ -92,6 +101,9 @@ export class OfferController extends Controller {
       path: '/premium/:city',
       method: HttpMethod.Get,
       handler: this.premium,
+      middlewares: [
+        new ResolveUserMiddleware(this.userService, this.authService, false),
+      ],
     });
 
     this.addRoute({
@@ -101,6 +113,7 @@ export class OfferController extends Controller {
       middlewares: [
         new ValidateObjectIdMiddleware('offerId'),
         checkOfferExists,
+        new ResolveUserMiddleware(this.userService, this.authService, false),
       ],
     });
 
@@ -113,7 +126,7 @@ export class OfferController extends Controller {
         new ValidateObjectIdMiddleware('offerId'),
         new ValidateDtoMiddleware(UpdateOfferDto),
         checkOfferExists,
-        new ResolveUserMiddleware(this.userService),
+        new ResolveUserMiddleware(this.userService, this.authService),
       ],
     });
 
@@ -125,7 +138,7 @@ export class OfferController extends Controller {
         new PrivateRouteMiddleware(),
         new ValidateObjectIdMiddleware('offerId'),
         checkOfferExists,
-        new ResolveUserMiddleware(this.userService),
+        new ResolveUserMiddleware(this.userService, this.authService),
       ],
     });
 
@@ -137,7 +150,7 @@ export class OfferController extends Controller {
         new PrivateRouteMiddleware(),
         new ValidateObjectIdMiddleware('offerId'),
         checkOfferExists,
-        new ResolveUserMiddleware(this.userService),
+        new ResolveUserMiddleware(this.userService, this.authService),
       ],
     });
   }
@@ -156,23 +169,26 @@ export class OfferController extends Controller {
 
       limit = Number(rawLimit);
 
-      if (!Number.isInteger(limit) || limit < 1 || limit > 60) {
+      if (!Number.isSafeInteger(limit) || limit < 1) {
         throw new HttpError(
           StatusCodes.BAD_REQUEST,
-          'Параметр limit должен быть целым числом от 1 до 60',
+          'Параметр limit должен быть положительным целым числом',
         );
       }
     }
 
     const offers = await this.offerService.find(limit);
 
-    this.ok(res, offers.map((offer) => this.toOfferRdo(offer, res)));
+    this.ok(
+      res,
+      offers.map((offer) => this.toOfferSummaryRdo(offer, res)),
+    );
   }
 
   private async show(_req: Request, res: Response): Promise<void> {
     const offer = res.locals.offer as HydratedDocument<OfferEntity>;
 
-    this.ok(res, this.toOfferRdo(offer, res));
+    this.ok(res, await this.toOfferRdo(offer, res));
   }
 
   private async create(req: Request, res: Response): Promise<void> {
@@ -183,7 +199,7 @@ export class OfferController extends Controller {
       author: this.getUserId(res),
     });
 
-    this.created(res, this.toOfferRdo(offer, res));
+    this.created(res, await this.toOfferRdo(offer, res));
   }
 
   private async update(req: Request, res: Response): Promise<void> {
@@ -197,7 +213,7 @@ export class OfferController extends Controller {
       throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение не найдено');
     }
 
-    this.ok(res, this.toOfferRdo(offer, res));
+    this.ok(res, await this.toOfferRdo(offer, res));
   }
 
   private async delete(req: Request, res: Response): Promise<void> {
@@ -223,13 +239,19 @@ export class OfferController extends Controller {
 
     const offers = await this.offerService.findPremium(city as CityName);
 
-    this.ok(res, offers.map((offer) => this.toOfferRdo(offer, res)));
+    this.ok(
+      res,
+      offers.map((offer) => this.toOfferSummaryRdo(offer, res)),
+    );
   }
 
   private async favorites(_req: Request, res: Response): Promise<void> {
     const offers = await this.offerService.findFavorites(this.getUserId(res));
 
-    this.ok(res, offers.map((offer) => this.toOfferRdo(offer, res)));
+    this.ok(
+      res,
+      offers.map((offer) => this.toOfferSummaryRdo(offer, res)),
+    );
   }
 
   private async setFavorite(req: Request, res: Response): Promise<void> {
@@ -254,7 +276,7 @@ export class OfferController extends Controller {
       throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение не найдено');
     }
 
-    this.ok(res, this.toOfferRdo(offer, res));
+    this.ok(res, await this.toOfferRdo(offer, res));
   }
 
   private checkOwner(res: Response): void {
@@ -268,24 +290,26 @@ export class OfferController extends Controller {
     }
   }
 
-  private toOfferRdo(
-    offer: HydratedDocument<OfferEntity>,
-    res: Response,
-  ): OfferRdo {
+  private getOfferData(offer: HydratedDocument<OfferEntity>, res: Response) {
     const data = offer.toObject();
     const userId: unknown = res.locals.userId;
+    return {
+      ...data,
+      isFavorite: typeof userId === 'string'
+        && (data.favoritedBy ?? []).some((id) => id.toString() === userId),
+    };
+  }
 
-    const isFavorite =
-      typeof userId === 'string' &&
-      (data.favoritedBy ?? []).some((id) => id.toString() === userId);
+  private toOfferSummaryRdo(offer: HydratedDocument<OfferEntity>, res: Response): OfferSummaryRdo {
+    return plainToInstance(OfferSummaryRdo, this.getOfferData(offer, res), {
+      excludeExtraneousValues: true,
+    });
+  }
 
-    return plainToInstance(
-      OfferRdo,
-      {
-        ...data,
-        isFavorite,
-      },
-      { excludeExtraneousValues: true },
-    );
+  private async toOfferRdo(offer: HydratedDocument<OfferEntity>, res: Response): Promise<OfferRdo> {
+    await offer.populate({path: 'author', select: 'name email avatar type'});
+    return plainToInstance(OfferRdo, this.getOfferData(offer, res), {
+      excludeExtraneousValues: true,
+    });
   }
 }

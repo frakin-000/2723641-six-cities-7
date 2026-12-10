@@ -31,6 +31,17 @@ export class ConfigService implements Config {
         env: 'DB_HOST',
       },
 
+      dbUri: {
+        doc: 'Строка подключения к MongoDB',
+        format: (value: string) => {
+          if (typeof value !== 'string' || !/^mongodb(?:\+srv)?:\/\/\S+$/.test(value)) {
+            throw new Error('DB_URI должен быть строкой подключения к MongoDB');
+          }
+        },
+        default: '',
+        env: 'DB_URI',
+      },
+
       salt: {
         doc: 'Соль для хеширования',
         format: String,
@@ -73,6 +84,7 @@ export class ConfigService implements Config {
     const requiredVariables = [
       'PORT',
       'DB_HOST',
+      'DB_URI',
       'SALT',
       'UPLOAD_DIRECTORY',
       'JWT_SECRET',
