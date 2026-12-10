@@ -8,11 +8,16 @@ import type { UserService } from './user-service.interface.js';
 
 import { Component } from '../../types/component.enum.js';
 
+import type { Config } from '../../shared/config/config.interface.js';
+import { hashPassword } from '../../utils/password.js';
+
 @injectable()
 export class DefaultUserService implements UserService {
   constructor(
     @inject(Component.UserModel)
     private readonly userModel: Model<UserEntity>,
+    @inject(Component.Config)
+    private readonly config: Config,
   ) {}
 
   public async findById(
@@ -30,7 +35,12 @@ export class DefaultUserService implements UserService {
   public async create(
     dto: CreateUserDto,
   ): Promise<HydratedDocument<UserEntity>> {
-    return this.userModel.create(dto);
+    const password = await hashPassword(dto.password, this.config.get('salt'));
+
+    return this.userModel.create({
+      ...dto,
+      password,
+    });
   }
 
   public async updateAvatar(

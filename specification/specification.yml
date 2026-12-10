@@ -2,7 +2,22 @@ openapi: 3.0.3
 
 info:
   title: Six Cities API
-  description: REST API для проекта «Шесть городов».
+  description: |
+    REST API для проекта «Шесть городов».
+
+    Авторизация выполняется через JWT.
+    Токен выдаётся при POST /users/login и действует один час.
+    Формат заголовка: Authorization: Bearer <token>.
+
+    Идентификатор текущего пользователя определяется сервером из токена.
+    Поле author не передаётся при создании предложения или комментария.
+
+    Флаг isFavorite вычисляется для текущего пользователя.
+    Для анонимного клиента он всегда равен false.
+
+    Переданный недействительный или просроченный токен приводит к ответу 401.
+    Выход выполняется на клиенте удалением токена.
+    Удаление токена на клиенте не отзывает его на сервере.
   version: 1.0.0
 
 servers:
@@ -23,6 +38,9 @@ paths:
       tags:
         - Offers
       summary: Получить список предложений
+      security:
+        - bearerAuth: []
+        - {}
       description: Возвращает предложения, отсортированные по дате публикации по убыванию.
       parameters:
         - name: limit
@@ -42,6 +60,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/OfferSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
     post:
       tags:
@@ -75,6 +95,9 @@ paths:
       tags:
         - Offers
       summary: Получить детальную информацию о предложении
+      security:
+        - bearerAuth: []
+        - {}
       responses:
         "200":
           description: Детальная информация о предложении
@@ -84,6 +107,8 @@ paths:
                 $ref: "#/components/schemas/Offer"
         "404":
           $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
     put:
       tags:
@@ -185,6 +210,9 @@ paths:
       tags:
         - Offers
       summary: Получить премиальные предложения для города
+      security:
+        - bearerAuth: []
+        - {}
       description: Возвращает не более 3 премиальных предложений, отсортированных по дате публикации по убыванию.
       responses:
         "200":
@@ -196,6 +224,8 @@ paths:
                 maxItems: 3
                 items:
                   $ref: "#/components/schemas/OfferSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   /offers/favorites:
     get:
@@ -246,6 +276,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /users:
     post:
@@ -274,6 +306,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /users/login:
     post:
@@ -295,19 +331,8 @@ paths:
                 $ref: "#/components/schemas/AuthToken"
         "401":
           $ref: "#/components/responses/Unauthorized"
-
-  /users/logout:
-    delete:
-      tags:
-        - Users
-      summary: Выйти из закрытой части приложения
-      security:
-        - bearerAuth: []
-      responses:
-        "204":
-          description: Пользователь вышел из системы
-        "401":
-          $ref: "#/components/responses/Unauthorized"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /users/status:
     get:
@@ -326,17 +351,17 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
-  /users/{userId}/avatar:
+  /users/avatar:
     post:
       tags:
         - Users
-      summary: Загрузить аватар пользователя
-      parameters:
-        - name: userId
-          in: path
-          required: true
-          schema:
-            type: string
+      summary: Загрузить аватар текущего пользователя
+      description: |
+        Пользователь определяется по JWT.
+        Принимается один файл JPG или PNG размером не более 2 МиБ.
+        Имя поля multipart-формы — avatar.
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -361,6 +386,8 @@ paths:
                 $ref: "#/components/schemas/User"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "413":
@@ -540,6 +567,9 @@ components:
           type: boolean
         isFavorite:
           type: boolean
+          description: |
+            Принадлежность предложения избранному текущего пользователя.
+            Для анонимного клиента всегда false.
         rating:
           type: number
           format: float
@@ -604,6 +634,7 @@ components:
 
     CreateOffer:
       type: object
+      additionalProperties: false
       required:
         - title
         - description
@@ -612,8 +643,6 @@ components:
         - previewImage
         - images
         - isPremium
-        - isFavorite
-        - rating
         - housingType
         - roomCount
         - guestCount
@@ -644,13 +673,6 @@ components:
             type: string
         isPremium:
           type: boolean
-        isFavorite:
-          type: boolean
-        rating:
-          type: number
-          format: float
-          minimum: 1
-          maximum: 5
         housingType:
           type: string
           enum:
@@ -681,6 +703,7 @@ components:
 
     UpdateOffer:
       type: object
+      additionalProperties: false
       properties:
         title:
           type: string
@@ -702,13 +725,6 @@ components:
             type: string
         isPremium:
           type: boolean
-        isFavorite:
-          type: boolean
-        rating:
-          type: number
-          format: float
-          minimum: 1
-          maximum: 5
         housingType:
           type: string
           enum:
@@ -775,6 +791,8 @@ components:
 
     CreateComment:
       type: object
+      additionalProperties: false
+      description: Автор определяется сервером из JWT.
       required:
         - text
         - rating
@@ -813,7 +831,8 @@ components:
     Error:
       type: object
       required:
-        - message
+        - error
       properties:
-        message:
+        error:
           type: string
+          example: Необходима авторизация

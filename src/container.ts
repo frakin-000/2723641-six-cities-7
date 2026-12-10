@@ -41,6 +41,8 @@ import { AppExceptionFilter } from './exception-filter/exception.filter.js';
 
 import { CommentController } from './controllers/comment.controller.js';
 
+import { AuthService } from './modules/user/auth.service.js';
+
 export const container = new Container();
 
 container
@@ -104,4 +106,9 @@ container.bind<ImportCommand>(Component.ImportCommand).to(ImportCommand);
 container
   .bind<CommentController>(Component.CommentController)
   .to(CommentController)
+  .inSingletonScope();
+
+container
+  .bind<AuthService>(Component.AuthService)
+  .to(AuthService)
   .inSingletonScope();

@@ -1,9 +1,9 @@
-import type {Types} from 'mongoose';
+import type { Types } from 'mongoose';
 
-import type {Amenity} from '../../types/amenity.type.js';
-import type {City} from '../../types/city.type.js';
-import type {HousingType} from '../../types/housing-type.type.js';
-import type {Location} from '../../types/location.type.js';
+import type { Amenity } from '../../types/amenity.type.js';
+import type { City } from '../../types/city.type.js';
+import type { HousingType } from '../../types/housing-type.type.js';
+import type { Location } from '../../types/location.type.js';
 
 export type OfferEntity = {
   title: string;
@@ -16,7 +16,7 @@ export type OfferEntity = {
   images: string[];
 
   isPremium: boolean;
-  isFavorite: boolean;
+  favoritedBy: Types.ObjectId[];
 
   rating: number;
 

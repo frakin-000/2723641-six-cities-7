@@ -10,7 +10,6 @@ import {
   IsDate,
   IsIn,
   IsInt,
-  IsMongoId,
   IsString,
   IsUrl,
   Length,
@@ -66,9 +65,6 @@ export class CreateOfferDto {
   @IsBoolean()
   public isPremium!: boolean;
 
-  @IsBoolean()
-  public isFavorite!: boolean;
-
   @IsIn(HOUSING_TYPES)
   public housingType!: HousingType;
 
@@ -92,9 +88,6 @@ export class CreateOfferDto {
   @ArrayUnique()
   @IsIn(AMENITIES, { each: true })
   public amenities!: Amenity[];
-
-  @IsMongoId()
-  public author!: string;
 
   @ValidateNested()
   @Type(() => LocationDto)

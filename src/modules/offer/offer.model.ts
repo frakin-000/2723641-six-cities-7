@@ -76,9 +76,10 @@ const offerSchema = new Schema<OfferEntity>(
       required: true,
     },
 
-    isFavorite: {
-      type: Boolean,
-      required: true,
+    favoritedBy: {
+      type: [Schema.Types.ObjectId],
+      ref: 'User',
+      default: [],
     },
 
     rating: {

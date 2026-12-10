@@ -36,6 +36,11 @@ import type { OfferEntity } from '../modules/offer/offer.entity.js';
 
 import { CheckDocumentExistsMiddleware } from '../middleware/check-document-exists.middleware.js';
 
+import {
+  PrivateRouteMiddleware,
+  ResolveUserMiddleware,
+} from '../middleware/private-route.middleware.js';
+
 @injectable()
 export class OfferController extends Controller {
   constructor(
@@ -56,13 +61,6 @@ export class OfferController extends Controller {
       'offer',
     );
 
-    const checkAuthorExists = new CheckDocumentExistsMiddleware(
-      this.userService,
-      (req) => (req.body as CreateOfferDto).author,
-      'Пользователь не найден',
-      'author',
-    );
-
     this.addRoute({
       path: '/',
       method: HttpMethod.Get,
@@ -74,8 +72,9 @@ export class OfferController extends Controller {
       method: HttpMethod.Post,
       handler: this.create,
       middlewares: [
+        new PrivateRouteMiddleware(),
         new ValidateDtoMiddleware(CreateOfferDto),
-        checkAuthorExists,
+        new ResolveUserMiddleware(this.userService),
       ],
     });
 
@@ -83,6 +82,10 @@ export class OfferController extends Controller {
       path: '/favorites',
       method: HttpMethod.Get,
       handler: this.favorites,
+      middlewares: [
+        new PrivateRouteMiddleware(),
+        new ResolveUserMiddleware(this.userService),
+      ],
     });
 
     this.addRoute({
@@ -106,9 +109,11 @@ export class OfferController extends Controller {
       method: HttpMethod.Put,
       handler: this.update,
       middlewares: [
+        new PrivateRouteMiddleware(),
         new ValidateObjectIdMiddleware('offerId'),
         new ValidateDtoMiddleware(UpdateOfferDto),
         checkOfferExists,
+        new ResolveUserMiddleware(this.userService),
       ],
     });
 
@@ -117,8 +122,10 @@ export class OfferController extends Controller {
       method: HttpMethod.Delete,
       handler: this.delete,
       middlewares: [
+        new PrivateRouteMiddleware(),
         new ValidateObjectIdMiddleware('offerId'),
         checkOfferExists,
+        new ResolveUserMiddleware(this.userService),
       ],
     });
 
@@ -127,8 +134,10 @@ export class OfferController extends Controller {
       method: HttpMethod.Post,
       handler: this.setFavorite,
       middlewares: [
+        new PrivateRouteMiddleware(),
         new ValidateObjectIdMiddleware('offerId'),
         checkOfferExists,
+        new ResolveUserMiddleware(this.userService),
       ],
     });
   }
@@ -157,42 +166,28 @@ export class OfferController extends Controller {
 
     const offers = await this.offerService.find(limit);
 
-    const response = plainToInstance(
-      OfferRdo,
-      offers.map((offer) => offer.toObject()),
-      {
-        excludeExtraneousValues: true,
-      },
-    );
-
-    this.ok(res, response);
+    this.ok(res, offers.map((offer) => this.toOfferRdo(offer, res)));
   }
 
   private async show(_req: Request, res: Response): Promise<void> {
     const offer = res.locals.offer as HydratedDocument<OfferEntity>;
 
-    this.ok(
-      res,
-      plainToInstance(OfferRdo, offer.toObject(), {
-        excludeExtraneousValues: true,
-      }),
-    );
+    this.ok(res, this.toOfferRdo(offer, res));
   }
 
   private async create(req: Request, res: Response): Promise<void> {
     const dto = req.body as CreateOfferDto;
 
-    const offer = await this.offerService.create(dto);
+    const offer = await this.offerService.create({
+      ...dto,
+      author: this.getUserId(res),
+    });
 
-    this.created(
-      res,
-      plainToInstance(OfferRdo, offer.toObject(), {
-        excludeExtraneousValues: true,
-      }),
-    );
+    this.created(res, this.toOfferRdo(offer, res));
   }
 
   private async update(req: Request, res: Response): Promise<void> {
+    this.checkOwner(res);
     const offerId = req.params.offerId;
     const dto = req.body as UpdateOfferDto;
 
@@ -202,15 +197,11 @@ export class OfferController extends Controller {
       throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение не найдено');
     }
 
-    this.ok(
-      res,
-      plainToInstance(OfferRdo, offer.toObject(), {
-        excludeExtraneousValues: true,
-      }),
-    );
+    this.ok(res, this.toOfferRdo(offer, res));
   }
 
   private async delete(req: Request, res: Response): Promise<void> {
+    this.checkOwner(res);
     const offer = await this.offerService.deleteById(req.params.offerId);
 
     if (!offer) {
@@ -232,31 +223,13 @@ export class OfferController extends Controller {
 
     const offers = await this.offerService.findPremium(city as CityName);
 
-    this.ok(
-      res,
-      plainToInstance(
-        OfferRdo,
-        offers.map((offer) => offer.toObject()),
-        {
-          excludeExtraneousValues: true,
-        },
-      ),
-    );
+    this.ok(res, offers.map((offer) => this.toOfferRdo(offer, res)));
   }
 
   private async favorites(_req: Request, res: Response): Promise<void> {
-    const offers = await this.offerService.findFavorites();
+    const offers = await this.offerService.findFavorites(this.getUserId(res));
 
-    this.ok(
-      res,
-      plainToInstance(
-        OfferRdo,
-        offers.map((offer) => offer.toObject()),
-        {
-          excludeExtraneousValues: true,
-        },
-      ),
-    );
+    this.ok(res, offers.map((offer) => this.toOfferRdo(offer, res)));
   }
 
   private async setFavorite(req: Request, res: Response): Promise<void> {
@@ -273,6 +246,7 @@ export class OfferController extends Controller {
 
     const offer = await this.offerService.setFavorite(
       req.params.offerId,
+      this.getUserId(res),
       isFavorite,
     );
 
@@ -280,11 +254,38 @@ export class OfferController extends Controller {
       throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение не найдено');
     }
 
-    this.ok(
-      res,
-      plainToInstance(OfferRdo, offer.toObject(), {
-        excludeExtraneousValues: true,
-      }),
+    this.ok(res, this.toOfferRdo(offer, res));
+  }
+
+  private checkOwner(res: Response): void {
+    const offer = res.locals.offer as HydratedDocument<OfferEntity>;
+
+    if (offer.author.toString() !== this.getUserId(res)) {
+      throw new HttpError(
+        StatusCodes.FORBIDDEN,
+        'Можно изменять и удалять только свои предложения',
+      );
+    }
+  }
+
+  private toOfferRdo(
+    offer: HydratedDocument<OfferEntity>,
+    res: Response,
+  ): OfferRdo {
+    const data = offer.toObject();
+    const userId: unknown = res.locals.userId;
+
+    const isFavorite =
+      typeof userId === 'string' &&
+      (data.favoritedBy ?? []).some((id) => id.toString() === userId);
+
+    return plainToInstance(
+      OfferRdo,
+      {
+        ...data,
+        isFavorite,
+      },
+      { excludeExtraneousValues: true },
     );
   }
 }
