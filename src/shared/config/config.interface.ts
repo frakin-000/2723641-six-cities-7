@@ -3,6 +3,7 @@ export type AppConfig = {
   dbHost: string;
   salt: string;
   uploadDirectory: string;
+  jwtSecret: string;
 };
 
 export interface Config {

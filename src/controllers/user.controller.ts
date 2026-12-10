@@ -26,9 +26,17 @@ import { LoginUserDto } from '../modules/user/dto/login-user.dto.js';
 
 import type { Config } from '../shared/config/config.interface.js';
 
-import { ValidateObjectIdMiddleware } from '../middleware/validate-objectid.middleware.js';
-import { CheckDocumentExistsMiddleware } from '../middleware/check-document-exists.middleware.js';
 import { UploadFileMiddleware } from '../middleware/upload-file.middleware.js';
+
+import type { HydratedDocument } from 'mongoose';
+import type { UserEntity } from '../modules/user/user.entity.js';
+
+import { AuthService } from '../modules/user/auth.service.js';
+
+import {
+  PrivateRouteMiddleware,
+  ResolveUserMiddleware,
+} from '../middleware/private-route.middleware.js';
 
 @injectable()
 export class UserController extends Controller {
@@ -41,6 +49,9 @@ export class UserController extends Controller {
 
     @inject(Component.Config)
     private readonly config: Config,
+
+    @inject(Component.AuthService)
+    private readonly authService: AuthService,
   ) {
     super(logger);
 
@@ -59,35 +70,35 @@ export class UserController extends Controller {
     });
 
     this.addRoute({
-      path: '/logout',
-      method: HttpMethod.Delete,
-      handler: this.logout,
-    });
-
-    this.addRoute({
       path: '/status',
       method: HttpMethod.Get,
       handler: this.status,
+      middlewares: [
+        new PrivateRouteMiddleware(),
+        new ResolveUserMiddleware(this.userService),
+      ],
     });
 
     this.addRoute({
-      path: '/:userId/avatar',
+      path: '/avatar',
       method: HttpMethod.Post,
       handler: this.uploadAvatar,
       middlewares: [
-        new ValidateObjectIdMiddleware('userId'),
+        new PrivateRouteMiddleware(),
         new UploadFileMiddleware(this.config.get('uploadDirectory'), 'avatar'),
-        new CheckDocumentExistsMiddleware(
-          this.userService,
-          (req) => req.params.userId,
-          'Пользователь не найден',
-          'user',
-        ),
+        new ResolveUserMiddleware(this.userService),
       ],
     });
   }
 
   private async create(req: Request, res: Response): Promise<void> {
+    if (res.locals.userId !== undefined) {
+      throw new HttpError(
+        StatusCodes.FORBIDDEN,
+        'Регистрация доступна только анонимным клиентам',
+      );
+    }
+
     const dto = req.body as CreateUserDto;
 
     const existingUser = await this.userService.findByEmail(dto.email);
@@ -108,24 +119,20 @@ export class UserController extends Controller {
     this.created(res, response);
   }
 
-  private async login(_req: Request, _res: Response): Promise<void> {
-    throw new HttpError(
-      StatusCodes.NOT_IMPLEMENTED,
-      'Авторизация пока не реализована',
-    );
+  private async login(req: Request, res: Response): Promise<void> {
+    const token = await this.authService.authenticate(req.body as LoginUserDto);
+
+    this.ok(res, { token });
   }
 
-  private async logout(_req: Request, _res: Response): Promise<void> {
-    throw new HttpError(
-      StatusCodes.NOT_IMPLEMENTED,
-      'Выход пока не реализован',
-    );
-  }
+  private async status(_req: Request, res: Response): Promise<void> {
+    const user = res.locals.user as HydratedDocument<UserEntity>;
 
-  private async status(_req: Request, _res: Response): Promise<void> {
-    throw new HttpError(
-      StatusCodes.NOT_IMPLEMENTED,
-      'Проверка авторизации пока не реализована',
+    this.ok(
+      res,
+      plainToInstance(UserRdo, user.toObject(), {
+        excludeExtraneousValues: true,
+      }),
     );
   }
 
@@ -141,7 +148,10 @@ export class UserController extends Controller {
 
     const avatar = `/static/${file.filename}`;
 
-    const user = await this.userService.updateAvatar(req.params.userId, avatar);
+    const user = await this.userService.updateAvatar(
+      this.getUserId(res),
+      avatar,
+    );
 
     if (!user) {
       throw new HttpError(StatusCodes.NOT_FOUND, 'Пользователь не найден');

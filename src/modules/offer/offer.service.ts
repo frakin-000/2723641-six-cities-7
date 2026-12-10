@@ -7,12 +7,15 @@ import { Component } from '../../types/component.enum.js';
 
 import type { CommentEntity } from '../comment/comment.entity.js';
 
-import type { CreateOfferDto } from './dto/create-offer.dto.js';
 import type { UpdateOfferDto } from './dto/update-offer.dto.js';
 import type { OfferEntity } from './offer.entity.js';
-import type { OfferService } from './offer-service.interface.js';
 
 import { Types } from 'mongoose';
+
+import type {
+  CreateOfferData,
+  OfferService,
+} from './offer-service.interface.js';
 
 const DEFAULT_OFFER_COUNT = 60;
 const PREMIUM_OFFER_COUNT = 3;
@@ -44,11 +47,12 @@ export class DefaultOfferService implements OfferService {
   }
 
   public async create(
-    dto: CreateOfferDto,
+    dto: CreateOfferData,
   ): Promise<HydratedDocument<OfferEntity>> {
     return this.offerModel.create({
       ...dto,
       author: new Types.ObjectId(dto.author),
+      favoritedBy: [],
       rating: 0,
       commentCount: 0,
     });
@@ -96,31 +100,28 @@ export class DefaultOfferService implements OfferService {
       .exec();
   }
 
-  public async findFavorites(): Promise<HydratedDocument<OfferEntity>[]> {
+  public async findFavorites(
+    userId: string,
+  ): Promise<HydratedDocument<OfferEntity>[]> {
     return this.offerModel
       .find({
-        isFavorite: true,
+        favoritedBy: new Types.ObjectId(userId),
       })
-      .sort({
-        publicationDate: -1,
-      })
+      .sort({ publicationDate: -1 })
       .exec();
   }
 
   public async setFavorite(
     id: string,
+    userId: string,
     isFavorite: boolean,
   ): Promise<HydratedDocument<OfferEntity> | null> {
-    return this.offerModel
-      .findByIdAndUpdate(
-        id,
-        {
-          isFavorite,
-        },
-        {
-          new: true,
-        },
-      )
-      .exec();
+    const userObjectId = new Types.ObjectId(userId);
+
+    const update = isFavorite
+      ? { $addToSet: { favoritedBy: userObjectId } }
+      : { $pull: { favoritedBy: userObjectId } };
+
+    return this.offerModel.findByIdAndUpdate(id, update, { new: true }).exec();
   }
 }

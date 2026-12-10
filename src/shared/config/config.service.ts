@@ -44,6 +44,20 @@ export class ConfigService implements Config {
         default: 'upload',
         env: 'UPLOAD_DIRECTORY',
       },
+
+      jwtSecret: {
+        doc: 'Секрет подписи JWT',
+        format: (value: string) => {
+          if (
+            typeof value !== 'string' ||
+            Buffer.byteLength(value, 'utf8') < 32
+          ) {
+            throw new Error('JWT_SECRET должен содержать минимум 32 байта');
+          }
+        },
+        default: '',
+        env: 'JWT_SECRET',
+      },
     });
 
     this.config.validate({
@@ -56,7 +70,13 @@ export class ConfigService implements Config {
   }
 
   private checkRequiredEnvironmentVariables(): void {
-    const requiredVariables = ['PORT', 'DB_HOST', 'SALT', 'UPLOAD_DIRECTORY'];
+    const requiredVariables = [
+      'PORT',
+      'DB_HOST',
+      'SALT',
+      'UPLOAD_DIRECTORY',
+      'JWT_SECRET',
+    ];
 
     for (const variable of requiredVariables) {
       if (!process.env[variable]) {

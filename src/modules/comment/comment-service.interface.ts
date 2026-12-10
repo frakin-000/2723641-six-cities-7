@@ -5,6 +5,7 @@ import type { CommentEntity } from './comment.entity.js';
 
 export type CreateCommentData = CreateCommentDto & {
   offerId: string;
+  author: string;
 };
 
 export interface CommentService {

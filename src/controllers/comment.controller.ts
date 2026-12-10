@@ -22,6 +22,10 @@ import { HttpMethod } from './http-method.enum.js';
 
 import { CheckDocumentExistsMiddleware } from '../middleware/check-document-exists.middleware.js';
 
+import {
+  PrivateRouteMiddleware,
+  ResolveUserMiddleware,
+} from '../middleware/private-route.middleware.js';
 @injectable()
 export class CommentController extends Controller {
   constructor(
@@ -58,6 +62,7 @@ export class CommentController extends Controller {
       method: HttpMethod.Post,
       handler: this.create,
       middlewares: [
+        new PrivateRouteMiddleware(),
         new ValidateObjectIdMiddleware('offerId'),
         new ValidateDtoMiddleware(CreateCommentDto),
         new CheckDocumentExistsMiddleware(
@@ -66,12 +71,7 @@ export class CommentController extends Controller {
           'Предложение не найдено',
           'offer',
         ),
-        new CheckDocumentExistsMiddleware(
-          this.userService,
-          (req) => (req.body as CreateCommentDto).author,
-          'Пользователь не найден',
-          'author',
-        ),
+        new ResolveUserMiddleware(this.userService),
       ],
     });
   }
@@ -97,6 +97,7 @@ export class CommentController extends Controller {
     const comment = await this.commentService.create({
       ...dto,
       offerId,
+      author: this.getUserId(res),
     });
 
     const response = plainToInstance(CommentRdo, comment.toObject(), {

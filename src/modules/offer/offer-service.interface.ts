@@ -6,12 +6,15 @@ import type { CreateOfferDto } from './dto/create-offer.dto.js';
 import type { UpdateOfferDto } from './dto/update-offer.dto.js';
 import type { OfferEntity } from './offer.entity.js';
 
+export type CreateOfferData = CreateOfferDto & {
+  author: string;
+};
 export interface OfferService {
   find(limit?: number): Promise<HydratedDocument<OfferEntity>[]>;
 
   findById(id: string): Promise<HydratedDocument<OfferEntity> | null>;
 
-  create(dto: CreateOfferDto): Promise<HydratedDocument<OfferEntity>>;
+  create(dto: CreateOfferData): Promise<HydratedDocument<OfferEntity>>;
 
   updateById(
     id: string,
@@ -22,10 +25,11 @@ export interface OfferService {
 
   findPremium(cityName: CityName): Promise<HydratedDocument<OfferEntity>[]>;
 
-  findFavorites(): Promise<HydratedDocument<OfferEntity>[]>;
+  findFavorites(userId: string): Promise<HydratedDocument<OfferEntity>[]>;
 
   setFavorite(
     id: string,
+    userId: string,
     isFavorite: boolean,
   ): Promise<HydratedDocument<OfferEntity> | null>;
 }

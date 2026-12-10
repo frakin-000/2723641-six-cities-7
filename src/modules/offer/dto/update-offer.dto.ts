@@ -58,10 +58,6 @@ export class UpdateOfferDto {
   public isPremium?: boolean;
 
   @IsOptional()
-  @IsBoolean()
-  public isFavorite?: boolean;
-
-  @IsOptional()
   @IsIn(HOUSING_TYPES)
   public housingType?: HousingType;
 

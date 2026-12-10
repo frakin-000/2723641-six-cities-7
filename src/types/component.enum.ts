@@ -23,4 +23,6 @@ export const Component = {
   ImportCommand: Symbol.for('ImportCommand'),
 
   CommentController: Symbol.for('CommentController'),
+
+  AuthService: Symbol.for('AuthService'),
 } as const;

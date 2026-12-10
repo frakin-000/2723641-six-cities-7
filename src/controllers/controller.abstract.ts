@@ -10,6 +10,8 @@ import { HttpMethod } from './http-method.enum.js';
 
 import { injectable } from 'inversify';
 
+import { HttpError } from '../errors/http-error.js';
+
 @injectable()
 export abstract class Controller implements ControllerInterface {
   public readonly router: Router;
@@ -67,5 +69,15 @@ export abstract class Controller implements ControllerInterface {
 
   protected noContent(res: Response): void {
     res.status(StatusCodes.NO_CONTENT).send();
+  }
+
+  protected getUserId(res: Response): string {
+    const userId: unknown = res.locals.userId;
+
+    if (typeof userId !== 'string') {
+      throw new HttpError(StatusCodes.UNAUTHORIZED, 'Необходима авторизация');
+    }
+
+    return userId;
   }
 }

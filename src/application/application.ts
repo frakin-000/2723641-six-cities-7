@@ -20,6 +20,10 @@ import { resolve } from 'node:path';
 
 import type { ErrorRequestHandler, Express } from 'express';
 
+import asyncHandler from 'express-async-handler';
+import { AuthService } from '../modules/user/auth.service.js';
+import { TokenMiddleware } from '../middleware/token.middleware.js';
+
 @injectable()
 export class Application {
   private readonly server: Express;
@@ -45,6 +49,9 @@ export class Application {
 
     @inject(Component.DatabaseClient)
     private readonly databaseClient: DatabaseClient,
+
+    @inject(Component.AuthService)
+    private readonly authService: AuthService,
   ) {
     this.server = express();
   }
@@ -77,6 +84,12 @@ export class Application {
     const uploadDirectory = resolve(this.config.get('uploadDirectory'));
 
     this.server.use('/static', express.static(uploadDirectory));
+
+    const tokenMiddleware = new TokenMiddleware(this.authService);
+
+    this.server.use(
+      asyncHandler(tokenMiddleware.execute.bind(tokenMiddleware)),
+    );
   }
 
   private registerRoutes(): void {
