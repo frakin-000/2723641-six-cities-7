@@ -16,12 +16,13 @@
     "lint": "eslint src/ --ext .ts",
     "compile": "tsc -p tsconfig.json",
     "clean": "rimraf dist",
-    "ts": "ts-node",
+    "ts": "npm run compile && node ./dist/run-ts.js",
     "mock:server": "json-server --watch ./mocks/mock-server-data.json --port 3123"
   },
   "devDependencies": {
     "@types/convict": "^6.1.6",
     "@types/convict-format-with-validator": "^6.0.6",
+    "@types/cors": "^2.8.19",
     "@types/express": "^4.17.21",
     "@types/mime-types": "^3.0.1",
     "@types/multer": "^2.3.0",
@@ -38,8 +39,13 @@
   },
   "type": "module",
   "engines": {
-    "node": "^18.0.0",
+    "node": "^24.0.0",
     "npm": ">=8"
+  },
+  "overrides": {
+    "whatwg-url": {
+      "tr46": "4.1.1"
+    }
   },
   "dependencies": {
     "axios": "^1.20.0",
@@ -48,6 +54,7 @@
     "class-validator": "^0.14.2",
     "convict": "^6.2.5",
     "convict-format-with-validator": "^6.2.0",
+    "cors": "^2.8.6",
     "dotenv": "^18.0.8",
     "express": "^4.22.3",
     "express-async-handler": "^1.2.0",

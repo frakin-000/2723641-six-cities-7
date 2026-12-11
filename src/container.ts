@@ -43,6 +43,10 @@ import { CommentController } from './controllers/comment.controller.js';
 
 import { AuthService } from './modules/user/auth.service.js';
 
+import { RevokedTokenModel } from './modules/user/revoked-token.model.js';
+
+import type { RevokedTokenEntity } from './modules/user/revoked-token.model.js';
+
 export const container = new Container();
 
 container
@@ -112,3 +116,7 @@ container
   .bind<AuthService>(Component.AuthService)
   .to(AuthService)
   .inSingletonScope();
+
+container
+  .bind<Model<RevokedTokenEntity>>(Component.RevokedTokenModel)
+  .toConstantValue(RevokedTokenModel);

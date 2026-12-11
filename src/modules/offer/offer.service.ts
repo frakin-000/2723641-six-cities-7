@@ -1,3 +1,5 @@
+import { RATING_SETTINGS } from '../../shared/constants/validation.constant.js';
+import { SortDirection } from '../../shared/database/sort-direction.enum.js';
 import { inject, injectable } from 'inversify';
 
 import type { HydratedDocument, Model } from 'mongoose';
@@ -17,8 +19,7 @@ import type {
   OfferService,
 } from './offer-service.interface.js';
 
-const DEFAULT_OFFER_COUNT = 60;
-const PREMIUM_OFFER_COUNT = 3;
+const OFFER_COUNTS = { defaultValue: 60, premium: 3 } as const;
 
 @injectable()
 export class DefaultOfferService implements OfferService {
@@ -31,11 +32,11 @@ export class DefaultOfferService implements OfferService {
   ) {}
 
   public async find(
-    limit = DEFAULT_OFFER_COUNT,
+    limit: number = OFFER_COUNTS.defaultValue,
   ): Promise<HydratedDocument<OfferEntity>[]> {
     return this.offerModel
       .find()
-      .sort({ publicationDate: -1 })
+      .sort({ publicationDate: SortDirection.Descending })
       .limit(limit)
       .exec();
   }
@@ -53,7 +54,7 @@ export class DefaultOfferService implements OfferService {
       ...dto,
       author: new Types.ObjectId(dto.author),
       favoritedBy: [],
-      rating: 0,
+      rating: RATING_SETTINGS.defaultValue,
       commentCount: 0,
     });
   }
@@ -65,6 +66,7 @@ export class DefaultOfferService implements OfferService {
     return this.offerModel
       .findByIdAndUpdate(id, dto, {
         new: true,
+        runValidators: true,
       })
       .exec();
   }
@@ -94,9 +96,9 @@ export class DefaultOfferService implements OfferService {
         isPremium: true,
       })
       .sort({
-        publicationDate: -1,
+        publicationDate: SortDirection.Descending,
       })
-      .limit(PREMIUM_OFFER_COUNT)
+      .limit(OFFER_COUNTS.premium)
       .exec();
   }
 
@@ -107,7 +109,7 @@ export class DefaultOfferService implements OfferService {
       .find({
         favoritedBy: new Types.ObjectId(userId),
       })
-      .sort({ publicationDate: -1 })
+      .sort({ publicationDate: SortDirection.Descending })
       .exec();
   }
 

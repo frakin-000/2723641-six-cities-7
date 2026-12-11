@@ -1,4 +1,5 @@
-import { Type } from 'class-transformer';
+import { AMENITIES, HOUSING_TYPES, OFFER_LIMITS } from '../../../shared/constants/validation.constant.js';
+import { Transform, Type } from 'class-transformer';
 
 import {
   ArrayMaxSize,
@@ -7,9 +8,11 @@ import {
   ArrayUnique,
   IsArray,
   IsBoolean,
+  IsDate,
   IsIn,
   IsInt,
-  IsOptional,
+  ValidateIf,
+  IsObject,
   IsString,
   IsUrl,
   Length,
@@ -20,73 +23,80 @@ import {
 
 import type { Amenity } from '../../../types/amenity.type.js';
 import type { HousingType } from '../../../types/housing-type.type.js';
+import { parseDate } from '../../../utils/parse-date.js';
 
 import { CityDto } from './city.dto.js';
 import { LocationDto } from './location.dto.js';
 
-import { AMENITIES, HOUSING_TYPES } from './create-offer.dto.js';
 
 export class UpdateOfferDto {
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsString()
-  @Length(10, 100)
+  @Length(OFFER_LIMITS.title.minLength, OFFER_LIMITS.title.maxLength)
   public title?: string;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsString()
-  @Length(20, 1024)
+  @Length(OFFER_LIMITS.description.minLength, OFFER_LIMITS.description.maxLength)
   public description?: string;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(({ value }) => parseDate(value))
+  @IsDate()
+  public publicationDate?: Date;
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
   @ValidateNested()
   @Type(() => CityDto)
   public city?: CityDto;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsUrl()
   public previewImage?: string;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
-  @ArrayMinSize(6)
-  @ArrayMaxSize(6)
+  @ArrayMinSize(OFFER_LIMITS.imageCount)
+  @ArrayMaxSize(OFFER_LIMITS.imageCount)
   @IsUrl({}, { each: true })
   public images?: string[];
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsBoolean()
   public isPremium?: boolean;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsIn(HOUSING_TYPES)
   public housingType?: HousingType;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsInt()
-  @Min(1)
-  @Max(8)
+  @Min(OFFER_LIMITS.roomCount.min)
+  @Max(OFFER_LIMITS.roomCount.max)
   public roomCount?: number;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsInt()
-  @Min(1)
-  @Max(10)
+  @Min(OFFER_LIMITS.guestCount.min)
+  @Max(OFFER_LIMITS.guestCount.max)
   public guestCount?: number;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsInt()
-  @Min(100)
-  @Max(100000)
+  @Min(OFFER_LIMITS.rentPrice.min)
+  @Max(OFFER_LIMITS.rentPrice.max)
   public rentPrice?: number;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
   @ArrayNotEmpty()
   @ArrayUnique()
   @IsIn(AMENITIES, { each: true })
   public amenities?: Amenity[];
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
   @ValidateNested()
   @Type(() => LocationDto)
   public location?: LocationDto;

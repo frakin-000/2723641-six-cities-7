@@ -14,5 +14,3 @@ coverage
 .env
 
 /upload/
-
-requests.http

@@ -1,29 +1,14 @@
 openapi: 3.0.3
-
 info:
   title: Six Cities API
-  description: |
-    REST API для проекта «Шесть городов».
-
-    Авторизация выполняется через JWT.
-    Токен выдаётся при POST /users/login и действует один час.
-    Формат заголовка: Authorization: Bearer <token>.
-
-    Идентификатор текущего пользователя определяется сервером из токена.
-    Поле author не передаётся при создании предложения или комментария.
-
-    Флаг isFavorite вычисляется для текущего пользователя.
-    Для анонимного клиента он всегда равен false.
-
-    Переданный недействительный или просроченный токен приводит к ответу 401.
-    Выход выполняется на клиенте удалением токена.
-    Удаление токена на клиенте не отзывает его на сервере.
+  description: >-
+    REST API «Шесть городов». JWT передаётся в Authorization: Bearer <token>. Срок действия — один
+    час. DELETE /users/logout отзывает текущий токен, включая запросы к публичным ресурсам. Автор
+    определяется сервером. Для анонимного клиента isFavorite всегда false.
   version: 1.0.0
-
 servers:
   - url: http://localhost:4000
     description: Локальный сервер
-
 tags:
   - name: Offers
     description: Предложения по аренде
@@ -31,7 +16,6 @@ tags:
     description: Комментарии
   - name: Users
     description: Пользователи и авторизация
-
 paths:
   /offers:
     get:
@@ -46,23 +30,26 @@ paths:
         - name: limit
           in: query
           required: false
-          description: Количество возвращаемых предложений. По умолчанию не более 60.
+          description: >-
+            Положительное целое количество предложений. По умолчанию 60; допускается запросить
+            больше.
           schema:
             type: integer
             minimum: 1
             default: 60
       responses:
-        "200":
+        '200':
           description: Список предложений
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/OfferSummary"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
+                  $ref: '#/components/schemas/OfferSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     post:
       tags:
         - Offers
@@ -74,23 +61,21 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateOffer"
+              $ref: '#/components/schemas/CreateOffer'
       responses:
-        "201":
+        '201':
           description: Предложение создано
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Offer"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
+                $ref: '#/components/schemas/Offer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /offers/{offerId}:
     parameters:
-      - $ref: "#/components/parameters/OfferId"
-
+      - $ref: '#/components/parameters/OfferId'
     get:
       tags:
         - Offers
@@ -99,17 +84,18 @@ paths:
         - bearerAuth: []
         - {}
       responses:
-        "200":
+        '200':
           description: Детальная информация о предложении
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Offer"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
+                $ref: '#/components/schemas/Offer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
     put:
       tags:
         - Offers
@@ -121,23 +107,22 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UpdateOffer"
+              $ref: '#/components/schemas/UpdateOffer'
       responses:
-        "200":
+        '200':
           description: Предложение обновлено
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Offer"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
+                $ref: '#/components/schemas/Offer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
     delete:
       tags:
         - Offers
@@ -145,26 +130,28 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        "204":
+        '204':
           description: Предложение удалено
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /offers/{offerId}/comments:
     parameters:
-      - $ref: "#/components/parameters/OfferId"
-
+      - $ref: '#/components/parameters/OfferId'
     get:
       tags:
         - Comments
       summary: Получить комментарии к предложению
-      description: Возвращает не более 50 последних комментариев, отсортированных по дате публикации по убыванию.
+      description: >-
+        Возвращает не более 50 последних комментариев, отсортированных по дате публикации по
+        убыванию.
       responses:
-        "200":
+        '200':
           description: Список комментариев
           content:
             application/json:
@@ -172,10 +159,16 @@ paths:
                 type: array
                 maxItems: 50
                 items:
-                  $ref: "#/components/schemas/Comment"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
+                  $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security:
+        - bearerAuth: []
+        - {}
     post:
       tags:
         - Comments
@@ -187,25 +180,23 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateComment"
+              $ref: '#/components/schemas/CreateComment'
       responses:
-        "201":
+        '201':
           description: Комментарий создан
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Comment"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
+                $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /offers/premium/{city}:
     parameters:
-      - $ref: "#/components/parameters/City"
-
+      - $ref: '#/components/parameters/City'
     get:
       tags:
         - Offers
@@ -213,9 +204,11 @@ paths:
       security:
         - bearerAuth: []
         - {}
-      description: Возвращает не более 3 премиальных предложений, отсортированных по дате публикации по убыванию.
+      description: >-
+        До трёх новых премиальных предложений города. Возвращаются краткие поля; isFavorite
+        вычисляется для текущего пользователя.
       responses:
-        "200":
+        '200':
           description: Премиальные предложения
           content:
             application/json:
@@ -223,10 +216,11 @@ paths:
                 type: array
                 maxItems: 3
                 items:
-                  $ref: "#/components/schemas/OfferSummary"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
+                  $ref: '#/components/schemas/OfferSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /offers/favorites:
     get:
       tags:
@@ -235,20 +229,22 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        "200":
+        '200':
           description: Список избранных предложений
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/OfferSummary"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
+                  $ref: '#/components/schemas/OfferSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      description: Все избранные предложения текущего пользователя в порядке убывания даты публикации.
   /offers/{offerId}/favorite/{status}:
     parameters:
-      - $ref: "#/components/parameters/OfferId"
+      - $ref: '#/components/parameters/OfferId'
       - name: status
         in: path
         required: true
@@ -258,7 +254,6 @@ paths:
           enum:
             - 0
             - 1
-
     post:
       tags:
         - Offers
@@ -266,19 +261,18 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        "200":
+        '200':
           description: Обновлённое предложение
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Offer"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-
+                $ref: '#/components/schemas/Offer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /users:
     post:
       tags:
@@ -290,27 +284,26 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateUser"
+              $ref: '#/components/schemas/CreateUser'
       responses:
-        "201":
+        '201':
           description: Пользователь создан
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/User"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "409":
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
           description: Пользователь с таким email уже существует
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
+                $ref: '#/components/schemas/Error'
   /users/login:
     post:
       tags:
@@ -321,19 +314,18 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Login"
+              $ref: '#/components/schemas/Login'
       responses:
-        "200":
+        '200':
           description: Аутентификация успешна
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AuthToken"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-
+                $ref: '#/components/schemas/AuthToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /users/status:
     get:
       tags:
@@ -342,15 +334,16 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        "200":
+        '200':
           description: Пользователь авторизован
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/User"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /users/avatar:
     post:
       tags:
@@ -378,30 +371,40 @@ paths:
               avatar:
                 contentType: image/jpeg, image/png
       responses:
-        "200":
+        '200':
           description: Пользователь с обновлённым аватаром
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/User"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "413":
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
           description: Размер файла превышает 2 МиБ
-        "415":
+        '415':
           description: Допускаются только JPG и PNG
-
+  /users/logout:
+    delete:
+      tags:
+        - Users
+      summary: Завершить текущий сеанс
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Текущий JWT отозван. Другие сеансы пользователя продолжают работать.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-
   parameters:
     OfferId:
       name: offerId
@@ -410,44 +413,38 @@ components:
       description: Идентификатор предложения
       schema:
         type: string
-
     City:
       name: city
       in: path
       required: true
       description: Название города
       schema:
-        $ref: "#/components/schemas/CityName"
-
+        $ref: '#/components/schemas/CityName'
   responses:
     BadRequest:
       description: Некорректные данные
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Error"
-
+            $ref: '#/components/schemas/Error'
     Unauthorized:
       description: Пользователь не авторизован
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Error"
-
+            $ref: '#/components/schemas/Error'
     Forbidden:
       description: Недостаточно прав для выполнения операции
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Error"
-
+            $ref: '#/components/schemas/Error'
     NotFound:
       description: Ресурс не найден
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Error"
-
+            $ref: '#/components/schemas/Error'
   schemas:
     CityName:
       type: string
@@ -458,7 +455,6 @@ components:
         - Amsterdam
         - Hamburg
         - Dusseldorf
-
     Location:
       type: object
       required:
@@ -468,10 +464,13 @@ components:
         latitude:
           type: number
           format: double
+          minimum: -90
+          maximum: 90
         longitude:
           type: number
           format: double
-
+          minimum: -180
+          maximum: 180
     City:
       type: object
       required:
@@ -479,10 +478,10 @@ components:
         - location
       properties:
         name:
-          $ref: "#/components/schemas/CityName"
+          $ref: '#/components/schemas/CityName'
         location:
-          $ref: "#/components/schemas/Location"
-
+          $ref: '#/components/schemas/Location'
+      description: Город из фиксированного списка. Координаты города должны совпадать с координатами из ТЗ.
     User:
       type: object
       required:
@@ -490,6 +489,7 @@ components:
         - name
         - email
         - type
+        - avatar
       properties:
         id:
           type: string
@@ -502,12 +502,13 @@ components:
           format: email
         avatar:
           type: string
+          description: Публичный путь к аватару. Если аватар не загружен, /assets/avatar-max.jpg.
+          example: /assets/avatar-max.jpg
         type:
           type: string
           enum:
             - regular
             - pro
-
     CreateUser:
       type: object
       required:
@@ -534,7 +535,7 @@ components:
           enum:
             - regular
             - pro
-
+      additionalProperties: false
     OfferSummary:
       type: object
       required:
@@ -560,7 +561,7 @@ components:
           type: string
           format: date-time
         city:
-          $ref: "#/components/schemas/City"
+          $ref: '#/components/schemas/City'
         previewImage:
           type: string
         isPremium:
@@ -575,6 +576,7 @@ components:
           format: float
           minimum: 1
           maximum: 5
+          description: Средний рейтинг комментариев, округлённый до одного знака. До первого комментария — 1.
         housingType:
           type: string
           enum:
@@ -589,10 +591,9 @@ components:
         commentCount:
           type: integer
           minimum: 0
-
     Offer:
       allOf:
-        - $ref: "#/components/schemas/OfferSummary"
+        - $ref: '#/components/schemas/OfferSummary'
         - type: object
           required:
             - description
@@ -626,12 +627,11 @@ components:
               minItems: 1
               uniqueItems: true
               items:
-                $ref: "#/components/schemas/Amenity"
+                $ref: '#/components/schemas/Amenity'
             author:
-              $ref: "#/components/schemas/User"
+              $ref: '#/components/schemas/User'
             location:
-              $ref: "#/components/schemas/Location"
-
+              $ref: '#/components/schemas/Location'
     CreateOffer:
       type: object
       additionalProperties: false
@@ -662,7 +662,7 @@ components:
           type: string
           format: date-time
         city:
-          $ref: "#/components/schemas/City"
+          $ref: '#/components/schemas/City'
         previewImage:
           type: string
         images:
@@ -697,10 +697,9 @@ components:
           minItems: 1
           uniqueItems: true
           items:
-            $ref: "#/components/schemas/Amenity"
+            $ref: '#/components/schemas/Amenity'
         location:
-          $ref: "#/components/schemas/Location"
-
+          $ref: '#/components/schemas/Location'
     UpdateOffer:
       type: object
       additionalProperties: false
@@ -713,8 +712,11 @@ components:
           type: string
           minLength: 20
           maxLength: 1024
+        publicationDate:
+          type: string
+          format: date-time
         city:
-          $ref: "#/components/schemas/City"
+          $ref: '#/components/schemas/City'
         previewImage:
           type: string
         images:
@@ -749,10 +751,9 @@ components:
           minItems: 1
           uniqueItems: true
           items:
-            $ref: "#/components/schemas/Amenity"
+            $ref: '#/components/schemas/Amenity'
         location:
-          $ref: "#/components/schemas/Location"
-
+          $ref: '#/components/schemas/Location'
     Amenity:
       type: string
       enum:
@@ -763,7 +764,6 @@ components:
         - Washer
         - Towels
         - Fridge
-
     Comment:
       type: object
       required:
@@ -787,8 +787,7 @@ components:
           minimum: 1
           maximum: 5
         author:
-          $ref: "#/components/schemas/User"
-
+          $ref: '#/components/schemas/User'
     CreateComment:
       type: object
       additionalProperties: false
@@ -805,7 +804,6 @@ components:
           type: integer
           minimum: 1
           maximum: 5
-
     Login:
       type: object
       required:
@@ -817,9 +815,8 @@ components:
           format: email
         password:
           type: string
-          minLength: 6
-          maxLength: 12
-
+          minLength: 1
+      additionalProperties: false
     AuthToken:
       type: object
       required:
@@ -827,7 +824,6 @@ components:
       properties:
         token:
           type: string
-
     Error:
       type: object
       required:

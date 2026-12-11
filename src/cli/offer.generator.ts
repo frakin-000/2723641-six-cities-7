@@ -1,3 +1,4 @@
+import { OFFER_LIMITS, RATING_SETTINGS } from '../shared/constants/validation.constant.js';
 import type {OfferInput} from '../types/offer.type.js';
 import type {MockServerData} from '../types/mock-server-data.type.js';
 
@@ -36,22 +37,23 @@ export class OfferGenerator {
         getRandomItem(this.mockData.previewImages),
 
       images:
-        getRandomItems(this.mockData.images, 6),
+        getRandomItems(this.mockData.images, OFFER_LIMITS.imageCount),
 
       isPremium: getRandomBoolean(),
       isFavorite: getRandomBoolean(),
 
       rating: Number(
-        (Math.random() * 4 + 1).toFixed(1)
+        (Math.random() * (RATING_SETTINGS.max - RATING_SETTINGS.min) + RATING_SETTINGS.min)
+          .toFixed(RATING_SETTINGS.fractionDigits)
       ),
 
       housingType:
         getRandomItem(this.mockData.housingTypes),
 
-      roomCount: getRandomInteger(1, 8),
-      guestCount: getRandomInteger(1, 10),
+      roomCount: getRandomInteger(OFFER_LIMITS.roomCount.min, OFFER_LIMITS.roomCount.max),
+      guestCount: getRandomInteger(OFFER_LIMITS.guestCount.min, OFFER_LIMITS.guestCount.max),
 
-      rentPrice: getRandomInteger(100, 100000),
+      rentPrice: getRandomInteger(OFFER_LIMITS.rentPrice.min, OFFER_LIMITS.rentPrice.max),
 
       amenities: getRandomItems(
         this.mockData.amenities,

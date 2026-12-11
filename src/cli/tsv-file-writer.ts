@@ -1,3 +1,4 @@
+import {TSV_SCHEMA} from './tsv.constant.js';
 import {createWriteStream} from 'node:fs';
 import {once} from 'node:events';
 
@@ -11,7 +12,7 @@ export class TsvFileWriter {
   }
 
   public async write(line: string): Promise<void> {
-    const canContinue = this.stream.write(`${line}\n`);
+    const canContinue = this.stream.write(`${line}${TSV_SCHEMA.lineSeparator}`);
 
     if (!canContinue) {
       await once(this.stream, 'drain');

@@ -2,12 +2,12 @@ import chalk from 'chalk';
 import type {Command} from './command.interface.js';
 
 export class CliApplication {
-  private readonly commands = new Map<string, Command>();
+  private readonly commands: Map<string, Command>;
 
   constructor(commands: Command[]) {
-    for (const command of commands) {
-      this.commands.set(command.name, command);
-    }
+    this.commands = new Map(
+      commands.map((command) => [command.name, command] as const),
+    );
   }
 
   public async run(argumentsList: string[]): Promise<void> {
